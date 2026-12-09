@@ -6,7 +6,7 @@
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
-    <RootNamespace>ExampleMod.Tests</RootNamespace>
+    <RootNamespace>War.Orchestration.Tests</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
@@ -21,7 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="$(MeitouEngineDir)src/Meitou.Game/Meitou.Game.csproj" />
-    <ProjectReference Include="../ExampleMod/ExampleMod.csproj" />
+    <ProjectReference Include="../WarOrchestration/WarOrchestration.csproj" />
   </ItemGroup>
 
 </Project>

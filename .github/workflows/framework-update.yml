@@ -20,6 +20,7 @@ jobs:
       actions: write
     uses: TheIvoryDisaster/GutenStructure/.github/workflows/framework-update.yml@5dc76952e11014b8c75699f474734c4e444eb5ea
     with:
+      tools-ref: 5dc76952e11014b8c75699f474734c4e444eb5ea
       channel: beta
     secrets:
       app-id: ${{ secrets.MEITOU_BOT_APP_ID }}

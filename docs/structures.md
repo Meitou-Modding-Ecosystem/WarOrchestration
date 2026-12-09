@@ -44,10 +44,65 @@ All optional (`<model>.json`, comments allowed; an unknown name is an error so t
 | `collisionTriangles` | `2000` | most triangles the `mesh` collision keeps (12 to 50,000) |
 | `textureSize` | `2048` | largest texture side in pixels (a power of two, at most 8192) |
 
+## Item models
+
+Put an item's model in `<Mod>/ItemModels/` instead (`Structures` would make it a building). The import writes its mesh and textures beside the
+structures' and one MATERIAL_SPECS_CLOTHING record; your mod's ITEM record then points at them. The build log shows one `Item ...` line per model
+with the names to use.
+
+1. `MyMod/ItemModels/lantern.glb`, optionally `lantern.json`: `{ "size": 0.3 }`.
+2. In your item record (data generator or data phase), set:
+
+   | Field | Value |
+   | --- | --- |
+   | `mesh` and `ground mesh` (filenames) | `<mod>_<model>.mesh`, e.g. `mymod_lantern.mesh` |
+   | `material` (reference) | `<950000 + 100 × block>-<Mod>.mod`, block from `ItemModels/ids.json`, e.g. `950000-MyMod.mod` |
+
+   Look the material up first (`GameDatabase.Find`) and keep the stand-in's look when it is missing: a released zip, and tests that read the game
+   without the deployed mod, don't have it.
+3. Commit the model, its `.json` and `ItemModels/ids.json`.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `name` | file name, `-`/`_` as spaces | the material record's name |
+| `size` | model's own size | longest side in metres; the model is scaled evenly to it |
+| `yaw` | `0` | degrees turned about the vertical axis |
+| `textureSize` | `1024` | largest texture side in pixels (a power of two, at most 8192) |
+
+- One material per item model (the ITEM names one `material`); the model stands on its lowest point, centred, as the game's item meshes do.
+- The game draws an item on the ground, in a hand and in an auto icon with its `mesh` (`ground mesh` first on the ground) and the
+  MATERIAL_SPECS_CLOTHING its `material` names (engine `docs/formats/runtime-materials.md` "Callers", `WorldObjectLayout.ItemMesh`).
+- The inventory icon is drawn from the model unless the record sets `auto icon image` false and its own `icon`.
+
+### Worn on the hands
+
+An item model with `worn` set also becomes a mesh skinned to the body's hand and forearm bones: knuckles, claws or gauntlets that a WEAPON
+of `skill category` 5 (Unarmed) shows on the arms whether or not the character fights (engine `docs/characters.md` "Worn unarmed weapons").
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `worn` | none | `hands` (one copy on each), `right hand` or `left hand` |
+| `grip` | `0.5` | where the palm sits along the model's length, 0 at its fist end and 1 at its arm opening |
+| `gripHeight` | `0.5` | the height on the model the hand bone runs through, 0 at its base and 1 at its top. The hand lies below the bone: its back about 0.2 units above it, its palm 0.7 below (**Observed**, `human_male.mesh`) |
+| `follows` | `hand` | `hand`: the part past the wrist bends with it (knuckles, claws). `forearm`: the whole model stays on the arm's line when the wrist bends (a blade along the arm, as in a palm strike) |
+| `tilt` | `0` | degrees the model is turned about the palm's centre, its fist end towards the back of the hand (negative: the palm), to lay the sleeve along the forearm |
+
+- Model it lying along X: what sticks out past the knuckles towards -X, the arm opening towards +X, the back of the hand up (+Y). `yaw`
+  turns it first.
+- The import writes `<mod>_<model>_worn.mesh` (the man's skeleton) and `<mod>_<model>_worn_female.mesh` (the woman's) beside the plain mesh.
+  Set the WEAPON's `mesh` and `mesh female` to them and keep `ground mesh` the plain one.
+- It reads the game's `male_skeleton.skeleton` and `female_skeleton.skeleton`, from `KENSHI_PATH` or the folder above the mods folder. Without
+  them (CI's stand-in mods folder) it skips the worn meshes and says so in the log.
+- Each copy sits in its hand bone's frame, so the model's top stays on the back of both hands (the left one is the right turned about the arm,
+  not mirrored). The palm's centre is 0.7 units past the wrist (**Observed**: `human_male.mesh`'s hand reaches 1.8 units); vertices pass from
+  the forearm's weight to the hand's within 0.3 units of the wrist (`follows: forearm`: all on the forearm).
+- A model that encloses the fist can hide the wearer's hands: set the WEAPON's bool `hide hands` (engine `docs/characters.md` "Worn
+  unarmed weapons").
+
 ## Getting a good model
 
 - Ask Meshy or Hi3D for a PBR-textured model and download it as GLB. A few tens of thousands of triangles is plenty; the log flags a model
-  over 150,000.
+  over 150,000. Cutting the polycount, choosing the size and shrinking textures: [model-prep.md](model-prep.md).
 - Front of the model faces +Z in the file (glTF's convention); use `yaw` to turn it.
 - Each material becomes its own part. Generators usually give one; at most 49.
 - The model stands on its lowest point, centred.
@@ -60,13 +115,15 @@ Into the deployed mod folder (`<Kenshi>/mods/<Mod>/`):
   tangent with handedness in w, the layout of the game's own building meshes.
 - `structures/<mod>_<model>_d.dds`, `_n.dds`, `_m.dds`: diffuse (BC3), normal (BC1, BC3 when cut out), metalness (BC1), with mips.
 - `structures/<mod>_<model>_col.xml`: the collision.
+- For an item model: `structures/<mod>_<model>.mesh` and its textures, no collision.
 - Records merged into `<Mod>.mod` beside anything else in it (a data generator's records are kept; an earlier import's are replaced): a
-  BUILDING, one BUILDING_PART and MATERIAL_SPEC per material, and the unlock (the research's `enable buildings` gains the building).
+  BUILDING, one BUILDING_PART and MATERIAL_SPEC per material, and the unlock (the research's `enable buildings` gains the building); one
+  MATERIAL_SPECS_CLOTHING per item model.
 
 File names start with the mod's name because the game looks resources up by bare file name across every mod.
 
-Record ids are `<n>-<Mod>.mod` with n from 900000 up, a block of 100 per model (building +0, parts +1, materials +50). `Structures/ids.json`
-keeps each model's block so the ids never change: a save names a placed building by its record's id. Never edit or remove a block; removing a
+Record ids are `<n>-<Mod>.mod` with n from 900000 up, a block of 100 per model (building +0, parts +1, materials +50); item models count from
+950000 (material +0) in `ItemModels/ids.json`. `Structures/ids.json` keeps each model's block so the ids never change: a save names a placed building by its record's id. Never edit or remove a block; removing a
 model removes its building from games that placed it.
 
 ## Facts the import relies on
@@ -93,5 +150,4 @@ Checked against the game's files (Kenshi 1.0.68 data) and with the engine's read
 
 ## Not covered yet
 
-Interiors, doors, functions (storage, beds, crafting) and turning parts. The release zip (`release.yml`) does not run the import yet, so a
-released mod ships without its structures until the packaging workflow learns it.
+Interiors, doors, functions (storage, beds, crafting) and turning parts.

@@ -9,7 +9,7 @@ The commands use these values. Set them once per PowerShell window:
 ```powershell
 $Repo = "Meitou-Modding-Ecosystem/WarOrchestration"
 $Slug = "war-orchestration"
-$Mod = "ExampleMod"
+$Mod = "WarOrchestration"
 $Version = "0.1.0"
 $Work = "$HOME\Downloads\$Mod-Workshop"
 $Watcher = "$env:LOCALAPPDATA\WorkshopWatcher\WorkshopWatcher.ps1"
@@ -24,7 +24,7 @@ $SteamUser = "your Steam account name"
 | `$Version` | The release's version, without a `v`. Changes with each release. | `version` in the mod's `meitou.json`, or the release's title. |
 | `$SteamUser` | The name you sign in to Steam with, as given to the Workshop Watcher installer. | Your Steam login. |
 
-A release's tag is `$Slug-v$Version` (`war-orchestration-v0.1.0`) and its ZIP is `$Mod-$Version.zip` (`ExampleMod-0.1.0.zip`), so the ZIP
+A release's tag is `$Slug-v$Version` (`war-orchestration-v0.1.0`) and its ZIP is `$Mod-$Version.zip` (`WarOrchestration-0.1.0.zip`), so the ZIP
 downloads from `https://github.com/$Repo/releases/download/$Slug-v$Version/$Mod-$Version.zip`. Copy `$Version` from a release that is not
 marked **Pre-release**: the `war-orchestration-beta` and `war-orchestration-<version>-beta.<commit>` prereleases have other tags and ZIP
 names.

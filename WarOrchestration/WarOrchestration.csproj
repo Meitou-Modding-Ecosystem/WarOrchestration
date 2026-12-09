@@ -1,13 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The template's mod: rename the folder, this file, the assembly and the namespace to your mod's name (README "Use this template").
-    Built against the game's assemblies, never copied: the game loads them.
+    The war.orchestration mod (docs/war-orchestration.md): fields Logistics Core's stocked squads as platoons, with debug tools. Built against
+    the game's assemblies and the locked Logistics Core (meitou.lock.json), never copied: the game loads them.
   -->
 
   <PropertyGroup>
-    <AssemblyName>ExampleMod</AssemblyName>
-    <RootNamespace>ExampleMod</RootNamespace>
+    <AssemblyName>WarOrchestration</AssemblyName>
+    <RootNamespace>War.Orchestration</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <None Include="meitou.json" CopyToOutputDirectory="PreserveNewest" />
+    <InternalsVisibleTo Include="WarOrchestration.Tests" />
   </ItemGroup>
 
 </Project>

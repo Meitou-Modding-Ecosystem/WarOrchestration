@@ -24,8 +24,11 @@ framework, then mod. One agent session per change, not one per repo.
 
 ## Order for a change that crosses repos
 
-1. Engine PR into `fork`, merged.
-2. Framework PR that moves its `engine` pin and makes the change, merged into `beta`. CI publishes the beta prerelease.
+1. Engine PR into `fork`, merged. Engine pins move only to upstream tags (nightly or full release), so the framework and mod PRs that
+   need it wait until upstream (VlcekM/MeitouClient) merges the change and builds a nightly; engine-update then moves the pins. Until then, build against the engine branch locally
+   ([local-development.md](local-development.md#change-the-engine-and-a-mod-together)).
+2. Framework PR that makes the change, once engine-update has moved its `engine` to a tag that has what it needs, merged into `beta`. CI publishes
+   the beta prerelease.
 3. Mod PR that moves `meitou.lock.json` to that prerelease (and `engine` to the lock's engine commit), merged into `beta`.
 4. After the framework release is promoted and tagged: a mod PR that moves the lock to `<framework>-v<version>`.
 
@@ -54,6 +57,7 @@ and publishes its own, then the Bast Front PR locks both.
 - Never commit inside an engine/ submodule. engine/ follows the newest upstream Meitou tag (nightly or full release of
   VlcekM/MeitouClient) through engine-update.yml, or with a lock, the lock's engine commit through framework-update.yml. Both move
   Directory.Build.rsp and every gameVersion floor with it (GutenStructure docs/engine-update.md). Never pin the fork's fork head.
+- After pulling, run tools/Update-Local.ps1 so local builds use the pinned engine.
 - Don't merge a PR whose lock names a framework build that isn't published yet.
 - Ask before release tags, promotions to main or release, and anything in another author's folder or repo.
 - Report every PR link, in landing order.
