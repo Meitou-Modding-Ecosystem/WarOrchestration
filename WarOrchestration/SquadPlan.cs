@@ -29,11 +29,18 @@ public static class SquadPlan
     /// says whether a person is already in the field; <paramref name="onlyType"/>, when set, keeps that squad type alone.
     /// </summary>
     public static FieldPlan For(NodeInfo node, IEnumerable<StockedPerson> people, Func<string, SquadType?> type, Func<long, bool> fielded,
-        string? onlyType = null)
+        string? onlyType = null) =>
+        For(node, people, type, fielded, onlyType is null ? null : t => t == onlyType);
+
+    /// <summary>
+    /// The plan for <paramref name="people"/> at <paramref name="node"/> with the squad types <paramref name="keep"/> accepts (all when null).
+    /// </summary>
+    public static FieldPlan For(NodeInfo node, IEnumerable<StockedPerson> people, Func<string, SquadType?> type, Func<long, bool> fielded,
+        Func<string, bool>? keep)
     {
         var squads = new List<SquadToField>();
         var left = new List<SquadNotFielded>();
-        foreach (var group in Groups(people, fielded, onlyType))
+        foreach (var group in Groups(people, fielded, keep))
         {
             var ids = group.Select(p => p.Id).Order().ToList();
             var squadType = type(group.Key.SquadType);
@@ -55,10 +62,10 @@ public static class SquadPlan
     /// The ready people not in the field, grouped by squad type and faction in that order.
     /// </summary>
     static IEnumerable<IGrouping<(string SquadType, string? Faction), StockedPerson>> Groups(IEnumerable<StockedPerson> people,
-        Func<long, bool> fielded, string? onlyType) =>
+        Func<long, bool> fielded, Func<string, bool>? keep) =>
         people
             .Where(p => p.State == PersonState.Ready && !fielded(p.Id))
-            .Where(p => onlyType is null || p.SquadType == onlyType)
+            .Where(p => keep is null || keep(p.SquadType))
             .GroupBy(p => (p.SquadType, p.Faction))
             .OrderBy(g => g.Key.SquadType, StringComparer.Ordinal)
             .ThenBy(g => g.Key.Faction ?? "", StringComparer.Ordinal);
