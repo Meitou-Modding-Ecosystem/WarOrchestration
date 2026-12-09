@@ -44,7 +44,7 @@ public sealed class DebugToolsTests
     [Fact]
     public void Field_queues_a_command_with_the_type_and_refuses_a_node_with_no_town()
     {
-        var war = new WarContext("war.orchestration", new TestLogistics(), _ => { }) { View = View() };
+        var war = new WarContext("war.orchestration", new TestLogistics().Api, _ => { }) { View = View() };
         var tools = new DebugTools(war);
         var queued = new List<SimCommand>();
         var (node, type) = DebugTools.SplitType(["Bad", "type=vanilla:guards", "Teeth"]);
@@ -63,7 +63,7 @@ public sealed class DebugToolsTests
     [Fact]
     public void The_lists_show_nodes_with_stock_and_a_nodes_types_by_name()
     {
-        var war = new WarContext("war.orchestration", new TestLogistics(), _ => { }) { View = View() };
+        var war = new WarContext("war.orchestration", new TestLogistics().Api, _ => { }) { View = View() };
 
         string list = war.View.NodeList(null, 10);
         string stock = new DebugTools(war).Stock("Stack", default);

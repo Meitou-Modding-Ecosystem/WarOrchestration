@@ -1,13 +1,20 @@
+using System.Reflection;
 using Logistics;
 
 namespace War.Orchestration.Tests;
 
 /// <summary>
 /// Logistics Core as War Orchestration sees it, in memory: nodes, squad types and stocked people set by the test; <see cref="Kill"/> takes a person
-/// out and records it.
+/// out and records it. <see cref="Api"/> stands in for <see cref="ILogisticsApi"/> and <see cref="ILogisticsMod"/>: a call reaches the public method
+/// here with the same name and parameters, and any other member throws, so the contract can grow without this class following it.
 /// </summary>
-sealed class TestLogistics : ILogisticsApi, ILogisticsMod
+sealed class TestLogistics
 {
+    /// <summary>
+    /// This stand-in as Logistics Core's API.
+    /// </summary>
+    public ILogisticsApi Api => Forwarder<ILogisticsApi>.To(this);
+
     public readonly List<NodeInfo> NodeList = [];
     public readonly Dictionary<string, SquadType> Types = new(StringComparer.Ordinal);
     public readonly List<StockedPerson> PeopleList = [];
@@ -29,7 +36,7 @@ sealed class TestLogistics : ILogisticsApi, ILogisticsMod
             PeopleList.Add(new StockedPerson(PeopleList.Count + 1, node, type, faction, Tier.Recruit, state, null));
     }
 
-    public ILogisticsMod For(string modId) => this;
+    public ILogisticsMod For(string modId) => Forwarder<ILogisticsMod>.To(this);
     public IReadOnlyList<NodeInfo> Nodes() => NodeList;
     public NodeInfo? Node(string nodeId) => NodeList.FirstOrDefault(n => n.Id == nodeId);
     public bool IsPenalized(string nodeId) => false;
@@ -57,17 +64,34 @@ sealed class TestLogistics : ILogisticsApi, ILogisticsMod
         Killed.Add(personId);
         return StockResult.Done;
     }
+}
 
-    public void AllowOwner(string nodeId, string faction) => throw new NotSupportedException();
-    public void DisallowOwner(string nodeId, string faction) => throw new NotSupportedException();
-    public void Subscribe(string handlerId, int order, Action<LogisticsEvent> handler) => throw new NotSupportedException();
-    public CaptureResult RequestCapture(string nodeId, string faction) => throw new NotSupportedException();
-    public void DefineSquadType(string squadTypeId, string name, string? template, string? faction, double heads, double pointsPerHead, Tier baseTier) =>
-        throw new NotSupportedException();
-    public void SetSquadValue(string squadTypeId, double pointsPerHead, Tier? baseTier = null) => throw new NotSupportedException();
-    public void SetGarrison(string nodeId, string squadTypeId, int squads) => throw new NotSupportedException();
-    public StockResult AddPeople(string nodeId, string squadTypeId, int count, Tier? tier = null, string? faction = null) => throw new NotSupportedException();
-    public StockResult KnockOut(long personId, long hours) => throw new NotSupportedException();
-    public StockResult Move(long personId, string toNodeId) => throw new NotSupportedException();
-    public StockResult SetTier(long personId, Tier tier) => throw new NotSupportedException();
+/// <summary>
+/// Forwards an interface's calls to the public method of a target with the same name and parameter types; a member the target lacks throws.
+/// </summary>
+public class Forwarder<T> : DispatchProxy where T : class
+{
+    /// <summary>
+    /// The object the calls go to.
+    /// </summary>
+    object _target = null!;
+
+    /// <summary>
+    /// <typeparamref name="T"/> over <paramref name="target"/>.
+    /// </summary>
+    public static T To(object target)
+    {
+        var proxy = Create<T, Forwarder<T>>();
+        ((Forwarder<T>)(object)proxy)._target = target;
+        return proxy;
+    }
+
+    /// <inheritdoc />
+    protected override object? Invoke(MethodInfo? method, object?[]? args)
+    {
+        var types = method!.GetParameters().Select(p => p.ParameterType).ToArray();
+        var found = _target.GetType().GetMethod(method.Name, BindingFlags.Public | BindingFlags.Instance, types)
+            ?? throw new NotSupportedException($"The test stand-in has no {method.Name}.");
+        return found.Invoke(_target, args);
+    }
 }

@@ -67,7 +67,7 @@ public sealed class FieldedSquadsTests
 
         var data = Data();
         var population = new PopulationSystem(data, new PopulationSettings());
-        var war = new WarContext(WarOrchestrationEntry.Id, lc, _ => { });
+        var war = new WarContext(WarOrchestrationEntry.Id, lc.Api, _ => { });
         var system = new FieldedSquads(war, new NodePlaces(data.Sites), data, population);
         var world = new World(new WorldSettings { Seed = 3, Threads = 1, PublishSnapshots = false }, new OpenGroundWalkability((_, _) => 300),
             [population, system]);
