@@ -1,6 +1,6 @@
 # War Orchestration (the mod)
 
-`war.orchestration` sits on Logistics Core (`logistics.core`, locked in `meitou.lock.json`; manifest range `>=0.2.0 <0.3.0`). It reads the
+`war.orchestration` sits on Logistics Core (`logistics.core`, locked in `meitou.lock.json`; manifest range `>=0.4.0 <0.5.0`). It reads the
 nodes and their squad stock through `ILogisticsApi` and fields them in the world. Pure code: `WarOrchestration.mod` ships empty.
 
 ## Spawning a node's squads
