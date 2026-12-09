@@ -29,15 +29,4 @@ nodes and their squad stock through `ILogisticsApi` and fields them in the world
 
 ## Debug tools
 
-Rows in the F10 menu (the field names the node; empty is the node nearest the camera) and dev console commands. They read a copy of every node's
-stock made in a serial step (every 10 game seconds and after each command) and queue commands; they never touch the running world, so an outcome
-shows on the next look.
-
-| F10 row / command | What |
-| --- | --- |
-| `War Orchestration: node stock`, `wo-stock [node]` | the node's holder, people ready and knocked out, points, fielded squads, its stock by squad type and tier, and the last command's outcome |
-| `wo-nodes [filter]` | nodes with stock, most points first (40 lines at most) |
-| `War Orchestration: field node squads`, `wo-field [node] [type=<squad type id>]` | fields the node's ready stock (one squad type with `type=`) |
-| `War Orchestration: recall node squads`, `wo-recall [node\|all]` | recalls the node's fielded squads (every node's with `all`) |
-
-A node is named by its id (`town:...`), its name in any case, or the only name holding the text.
+The `wo-*` commands and the F10 War Orchestration rows, with Logistics Core's `lc` commands, for play-testing: [testing.md](testing.md).
