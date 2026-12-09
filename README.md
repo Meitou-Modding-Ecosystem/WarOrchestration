@@ -5,6 +5,7 @@ The war layer of [MeitouClient](https://github.com/Meitou-Modding-Ecosystem/Meit
 a node's stocked squads as real platoons held at the node, carries deaths back to the stock, and has F10 rows and console commands to
 play-test it ([docs/war-orchestration.md](docs/war-orchestration.md)). GPL-3.0-or-later.
 
+- Debug commands for play-testing, with Logistics Core's: [docs/testing.md](docs/testing.md).
 - Build and run locally with Visual Studio, VS Code or the terminal (this repo's engine or the installed launcher, deployed to the game): [docs/play.md](docs/play.md).
 - Setting up the repos on your machine: [docs/local-development.md](docs/local-development.md).
 - Instructing agents on a change that spans repos: [docs/agents-across-repos.md](docs/agents-across-repos.md).
