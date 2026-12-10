@@ -7,7 +7,7 @@ namespace War.Orchestration;
 
 /// <summary>
 /// The war.orchestration entry (meitou.json "entry", docs/war-orchestration.md) and its API (<see cref="IWarOrchestrationApi"/>): takes Logistics
-/// Core's API, adds the world systems that field nodes' stocked squads and stand producing towns' own guards down, the settings and the debug tools.
+/// Core's API, adds the world systems that field nodes' stocked squads, stand producing towns' own guards down and stock their barracks, the settings and the debug tools.
 /// </summary>
 public sealed class WarOrchestrationEntry : IMod, IWarOrchestrationApi
 {
@@ -42,6 +42,7 @@ public sealed class WarOrchestrationEntry : IMod, IWarOrchestrationApi
         _war = war;
         context.AddSystem("fielded-squads", build => Build(war, build), SystemAnchor.End);
         context.AddSystem("town-guards", build => Guards(war, settings, build), SystemAnchor.End);
+        if (StockFillHook.Engine is { } filter) context.AddSystem("barracks-stock", build => Barracks(war, settings, build, filter), SystemAnchor.End);
         new DebugTools(war).Register(context);
     }
 
@@ -56,6 +57,16 @@ public sealed class WarOrchestrationEntry : IMod, IWarOrchestrationApi
     /// </summary>
     static TownGuards Guards(WarContext war, WarSettings settings, SystemBuildContext build) =>
         new(war, new NodePlaces(build.Data.Sites), build.Data, settings, EngineHooks.Engine);
+
+    /// <summary>
+    /// A world's barracks stock filter, as the engine's stock fill filter.
+    /// </summary>
+    static ITickSystem Barracks(WarContext war, WarSettings settings, SystemBuildContext build, Type filter)
+    {
+        var barracks = new BarracksStock(war, new NodePlaces(build.Data.Sites), build.Data, settings);
+        return StockFillHook.System(filter, (world, fill, units) => barracks.Filter(world, fill, units))
+            ?? throw new InvalidOperationException($"{StockFillHook.InterfaceName} has no Filter War Orchestration can use.");
+    }
 
     /// <summary>
     /// A world's system, with the world's node places and population.

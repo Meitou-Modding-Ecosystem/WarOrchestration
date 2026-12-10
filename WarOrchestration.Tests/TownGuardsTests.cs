@@ -15,7 +15,7 @@ namespace War.Orchestration.Tests;
 /// </summary>
 public sealed class TownGuardsTests
 {
-    const string Holy = "hn-f", StackId = "town:9-test-INGAME";
+    internal const string Holy = "hn-f", StackId = "town:9-test-INGAME";
     static readonly Vector3 StackAt = new(20000, 300, 20000);
 
     static FcsRecord Rec(string id, FcsRecordType type, string name) => new() { StringId = id, Flags = 0x10, Name = name, RecordType = type };
@@ -38,7 +38,7 @@ public sealed class TownGuardsTests
         return t;
     }
 
-    static PopulationData Data()
+    internal static PopulationData Data()
     {
         var race = Rec("race", FcsRecordType.Race, "Testers");
         race.Floats["walk speed"] = 15;

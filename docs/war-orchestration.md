@@ -42,6 +42,16 @@ nodes and their squad stock through `ILogisticsApi` and fields them in the world
 - Settings: **Replace town guards** (on; off brings every guard back) and **Towns that keep their guards** (names or node ids, comma separated).
 - Each town logs how many stood down, by squad.
 
+## Barracks boxes
+
+- When the engine fills the storage boxes of a guard squad's home (a barracks) in a producing town of the node's holder, the node's Logistics
+  Core stock pays for it (`BarracksStock`, through the engine's `IStockFillFilter`, MeitouClientSandbox PR 227, found by reflection; a build
+  without it fills them from the vendor lists as before).
+- The squad's vendor lists still pick which weapons and armour; each unit is cut to what the node's `vanilla:weapons` / `vanilla:armour` stock
+  pays for (`GoodForItem`) and taken from the stock as it goes in, so looting the boxes drains the town. Anything else the lists rolled is left
+  out. An empty stock leaves the boxes empty.
+- Same scope as standing the guards down: off with **Replace town guards**, and not in towns that keep their guards. Each fill is logged.
+
 ## Deaths and recalls
 
 - Each death of a fielded body kills one person in the stock at once (`ICharacterDeathObserver`; an off-screen fight's dead too), and the
