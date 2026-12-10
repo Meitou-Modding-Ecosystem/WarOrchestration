@@ -20,6 +20,8 @@ sealed class TestLogistics
     public readonly List<StockedPerson> PeopleList = [];
     public readonly List<long> Killed = [];
     public readonly List<(long Person, long Hours)> KnockedOut = [];
+    public readonly Dictionary<string, Dictionary<string, double>> Stores = new(StringComparer.Ordinal);
+    public readonly Dictionary<string, ItemGood> ItemGoods = new(StringComparer.Ordinal);
 
     public string ModId => "war.orchestration";
 
@@ -56,6 +58,18 @@ sealed class TestLogistics
             .ToList();
         int ready = people.Count(p => p.State == PersonState.Ready);
         return new StockSummary(nodeId, ready, people.Count - ready, people.Count * 300, people.Count * 279, 0, counts);
+    }
+
+    public IReadOnlyDictionary<string, double> Goods(string nodeId) => Stores.GetValueOrDefault(nodeId) ?? [];
+    public ItemGood? GoodForItem(string itemId) => ItemGoods.GetValueOrDefault(itemId);
+
+    public EconomyResult TakeGoods(string nodeId, string good, double amount)
+    {
+        var store = Stores.GetValueOrDefault(nodeId);
+        if (store is null || store.GetValueOrDefault(good) < amount) return EconomyResult.NotEnoughGoods;
+
+        store[good] -= amount;
+        return EconomyResult.Done;
     }
 
     public StockResult Kill(long personId)
