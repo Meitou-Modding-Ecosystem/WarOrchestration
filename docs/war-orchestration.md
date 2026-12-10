@@ -25,6 +25,23 @@ nodes and their squad stock through `ILogisticsApi` and fields them in the world
 - Whenever such a node's town loads (`ITownLifecycleObserver.TownLoaded`), the next serial step fields its ready defenders not yet in the
   field, as above. Other stocked squads (raiders, caravans, workers, the leader's retinue) are fielded only by command.
 
+## Standing the town's guards down
+
+- When a producing faction's town loads, the next tick its own guards stand down (`TownGuards`): withheld through the engine
+  (`WithheldResidents`, MeitouClientSandbox PR 226, found by reflection; a build without it logs once and keeps the guards). Never killed or
+  despawned: the setting off, the town kept, or the mod gone brings them back, and a save writes them as members.
+- Judged by function, not by which mod made them (`GuardRules`), on whichever version of the town is active: squads of the node holder's faction
+  whose SQUAD_TEMPLATE runs a guard AI package (a name holding `gate guard`, `guard town`, `guard military patrol base`, `police station`,
+  `patrol town 24hr` or `guard building 24hr service law`, or exactly `Patrol map (short range)`). Police count as the city watch.
+- Of those squads only members stand down, never the squad leader (the Police Chief, captains), a slave, a unique, a character with a conversation
+  of its own, or one whose dialogue packages are someone's own (a package shared by fewer than 2 characters, unless the character is rank and file:
+  placed 2 or more at a time in some squad). Shops, noble houses, throne rooms, HQs, civilians, prisoners and bar squads other than patrols run
+  other packages and stay; so do mods' spawned platoons.
+- Other mods keep residents on duty with `IWarOrchestrationApi.KeepResidents(templateId)` / `KeepCharacter(characterId)`, or without depending on
+  War Orchestration by tagging the squad or platoon `ModTags["war.orchestration.keep"]`.
+- Settings: **Replace town guards** (on; off brings every guard back) and **Towns that keep their guards** (names or node ids, comma separated).
+- Each town logs how many stood down, by squad.
+
 ## Deaths and recalls
 
 - Each death of a fielded body kills one person in the stock at once (`ICharacterDeathObserver`; an off-screen fight's dead too), and the
