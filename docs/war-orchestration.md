@@ -33,8 +33,8 @@ nodes and their squad stock through `ILogisticsApi` and fields them in the world
 - Judged by function, not by which mod made them (`GuardRules`), on whichever version of the town is active: squads of the node holder's faction
   whose SQUAD_TEMPLATE runs a guard AI package (a name holding `gate guard`, `guard town`, `guard military patrol base`, `police station`,
   `patrol town 24hr` or `guard building 24hr service law`, or exactly `Patrol map (short range)`) and no package with another job (a name
-  holding `turret gunner`, `corpse disposal`, `sacrifice`, `worker`, `resident`, `squatter` or `refugee`, as Universal Wasteland Expansion's
-  turret gunners, corpse carts and mixed barracks run). Police count as the city watch.
+  holding `corpse disposal`, `sacrifice`, `worker`, `resident`, `squatter` or `refugee`, as Universal Wasteland Expansion's corpse carts and
+  mixed barracks run). Police count as the city watch. Turret gunners stand down too (towns have them unevenly), leaving the turrets unmanned.
 - Of those squads only members stand down, never the squad leader (the Police Chief, captains), a slave, a unique, a character with a conversation
   of its own, or one whose dialogue packages are someone's own (a package shared by fewer than 2 characters, unless the character is rank and file:
   placed 2 or more at a time in some squad). Shops, noble houses, throne rooms, HQs, civilians, prisoners and bar squads other than patrols run

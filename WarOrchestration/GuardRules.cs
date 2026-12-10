@@ -24,11 +24,12 @@ public sealed class GuardRules
     public static IReadOnlyList<string> GuardPackageNames { get; } = ["patrol map (short range)"];
 
     /// <summary>
-    /// Parts of AI package names that give a squad a job besides guarding (turrets, corpse carts, hive rites, workers, housemates, squatters,
-    /// refugees): a squad running one stays on duty whatever guard package it also runs. Found in Universal Wasteland Expansion's town squads.
+    /// Parts of AI package names that give a squad a job besides guarding (corpse carts, hive rites, workers, housemates, squatters, refugees): a
+    /// squad running one stays on duty whatever guard package it also runs. Found in Universal Wasteland Expansion's town squads. Turret gunners
+    /// are not a job here: towns have them unevenly (hive villages none), so they stand down with the guards and the turrets go unmanned.
     /// </summary>
     public static IReadOnlyList<string> JobPackageParts { get; } =
-        ["turret gunner", "corpse disposal", "sacrifice", "worker", "resident", "squatter", "refugee"];
+        ["corpse disposal", "sacrifice", "worker", "resident", "squatter", "refugee"];
 
     /// <summary>
     /// How many characters must share a dialogue package for it to be generic talk rather than someone's own (structural, not balance).
