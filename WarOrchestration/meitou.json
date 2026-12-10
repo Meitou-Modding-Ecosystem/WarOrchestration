@@ -1,6 +1,6 @@
 {
   "id": "war.orchestration",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "apiVersion": 2,
   "gameVersion": ">=0.27.1",
   "dependencies": [

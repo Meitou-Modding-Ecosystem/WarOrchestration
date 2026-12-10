@@ -38,6 +38,16 @@ public sealed class TownGuardsTests
         return t;
     }
 
+    /// <summary>
+    /// Turret gunners on a town patrol (no town houses them): a guard package beside a job package.
+    /// </summary>
+    static FcsRecord Turrets()
+    {
+        var t = Template("turrets", "Holy Turret Gunners", "guard-pkg", ("leader", "soldier", 1), ("squad", "soldier", 2));
+        t.References["AI packages"] = [Ref("turret-pkg"), Ref("guard-pkg")];
+        return t;
+    }
+
     internal static PopulationData Data()
     {
         var race = Rec("race", FcsRecordType.Race, "Testers");
@@ -52,12 +62,13 @@ public sealed class TownGuardsTests
         file.Records.AddRange([
             Rec("204-gamedata.base", FcsRecordType.Faction, "Nameless"), Rec(Holy, FcsRecordType.Faction, "The Holy Nation"), race,
             Rec("guard-pkg", FcsRecordType.AiPackage, "Guard town"), Rec("shop-pkg", FcsRecordType.AiPackage, "Shop"),
+            Rec("turret-pkg", FcsRecordType.AiPackage, "Turret Gunners"),
             Rec("soldier-talk", FcsRecordType.DialoguePackage, "Holy guard"), Rec("hero-talk", FcsRecordType.DialoguePackage, "Hero"),
             Character("captain", "Captain"), Character("soldier", "Soldier", "soldier-talk"), Character("soldier2", "Soldier", "soldier-talk"),
             Character("soldier3", "Soldier", "soldier-talk"), Character("hero", "Hero", "hero-talk"), Character("shop-guard", "Shop Guard"),
             Template("barracks", "Holy Barracks", "guard-pkg", ("leader", "captain", 1), ("squad", "soldier", 3), ("squad2", "hero", 1)),
             Template("shop", "Holy Shop", "shop-pkg", ("leader", "shop-guard", 1), ("squad", "shop-guard", 1)),
-            town]);
+            Turrets(), town]);
         var db = new GameDatabase();
         db.Apply(file, "test.mod");
         return PopulationData.Create(db, [new TownPlacement("9-test-INGAME", "stack", StackAt, null)]);
@@ -180,6 +191,36 @@ public sealed class TownGuardsTests
     [InlineData("Guard building, residents", false)]
     [InlineData("throne room / king", false)]
     public void Guard_packages_are_known_by_name(string name, bool guard) => Assert.Equal(guard, GuardRules.GuardPackage(name));
+
+    /// <summary>
+    /// Catches a squad with a guard package and a job package (turret gunners) stood down.
+    /// </summary>
+    [Fact]
+    public void A_guard_squad_with_another_job_stays()
+    {
+        var rules = new GuardRules(Data().Db);
+
+        Assert.True(rules.GuardSquad("barracks"));
+        Assert.False(rules.GuardSquad("turrets"));
+        Assert.False(rules.GuardSquad("shop"));
+    }
+
+    /// <summary>
+    /// Catches Universal Wasteland Expansion's turret gunners, corpse carts, hive rites, worker guards or barracks housemates taken for plain guards.
+    /// </summary>
+    [Theory]
+    [InlineData("Turret Gunners", true)]
+    [InlineData("Turret Gunners +law enforcer", true)]
+    [InlineData("Cannibal Hunters corpse disposal", true)]
+    [InlineData("South drone sacrifice", true)]
+    [InlineData("workers2 and guards1", true)]
+    [InlineData("Guard building, residents", true)]
+    [InlineData("Squatters", true)]
+    [InlineData("disband / refugee", true)]
+    [InlineData("addon- hang out indoors", false)]
+    [InlineData("hang out in a bar", false)]
+    [InlineData("guard building hivers", false)]
+    public void Job_packages_are_known_by_name(string name, bool job) => Assert.Equal(job, GuardRules.JobPackage(name));
 
     /// <summary>
     /// Catches the hooks not found on an engine that has them, or claimed on one that has not.

@@ -39,17 +39,17 @@ public sealed class BarracksStockTests
     static StockFillInfo Fill(Setup s, string template = "barracks", bool home = true) => new(7, 0, s.Faction, template, home);
 
     /// <summary>
-    /// Catches vendor-list junk left in the boxes, more weapons or armour placed than the stock holds, or the stock not paying for them.
+    /// Catches other mods' items (books, drink) dropped from the boxes, more weapons or armour placed than the stock holds, or the stock not paying for them.
     /// </summary>
     [Fact]
-    public void A_barracks_holds_only_the_weapons_and_armour_its_node_has_and_they_leave_the_stock()
+    public void A_barracks_holds_the_weapons_and_armour_its_node_has_and_they_leave_the_stock()
     {
         var s = Start();
         var units = Rolled();
 
         Assert.True(s.Stock.Filter(null!, Fill(s), units));
 
-        Assert.Equal([("sword", 2), ("plate", 1)], units.Select(u => (u.Record, u.Quantity)));
+        Assert.Equal([("sword", 2), ("plate", 1), ("bread", 5)], units.Select(u => (u.Record, u.Quantity)));
         var store = s.Logistics.Stores[TownGuardsTests.StackId];
         Assert.Equal(0, store[Weapons]);
         Assert.Equal(1, store[Armour]);
@@ -58,17 +58,17 @@ public sealed class BarracksStockTests
     }
 
     /// <summary>
-    /// Catches an empty stock still filling the boxes.
+    /// Catches an empty stock still putting weapons or armour in the boxes.
     /// </summary>
     [Fact]
-    public void An_empty_stock_leaves_the_boxes_empty()
+    public void An_empty_stock_leaves_the_boxes_without_weapons_or_armour()
     {
         var s = Start();
         s.Logistics.Stores[TownGuardsTests.StackId].Clear();
         var units = Rolled();
 
         Assert.True(s.Stock.Filter(null!, Fill(s), units));
-        Assert.Empty(units);
+        Assert.Equal(["bread"], units.Select(u => u.Record));
     }
 
     /// <summary>
