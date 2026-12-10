@@ -34,7 +34,7 @@ nodes and their squad stock through `ILogisticsApi` and fields them in the world
   whose SQUAD_TEMPLATE runs a guard AI package (a name holding `gate guard`, `guard town`, `guard military patrol base`, `police station`,
   `patrol town 24hr` or `guard building 24hr service law`, or exactly `Patrol map (short range)`) and no package with another job (a name
   holding `corpse disposal`, `sacrifice`, `worker`, `resident`, `squatter` or `refugee`, as Universal Wasteland Expansion's corpse carts and
-  mixed barracks run). Police count as the city watch. Turret gunners stand down too (towns have them unevenly), leaving the turrets unmanned.
+  mixed barracks run). Police count as the city watch. Turret gunners stand down too (towns have them unevenly); the defenders man the turrets instead ("Turrets" below).
 - Of those squads only members stand down, never the squad leader (the Police Chief, captains), a slave, a unique, a character with a conversation
   of its own, or one whose dialogue packages are someone's own (a package shared by fewer than 2 characters, unless the character is rank and file:
   placed 2 or more at a time in some squad). Shops, noble houses, throne rooms, HQs, civilians, prisoners and bar squads other than patrols run
@@ -43,6 +43,15 @@ nodes and their squad stock through `ILogisticsApi` and fields them in the world
   War Orchestration by tagging the squad or platoon `ModTags["war.orchestration.keep"]`.
 - Settings: **Replace town guards** (on; off brings every guard back) and **Towns that keep their guards** (names or node ids, comma separated).
 - Each town logs how many stood down, by squad.
+
+## Turrets
+
+- In the late data pass every guard package (by the names above, not a job package) gets a copy, `<package id>-war.orchestration-turrets`,
+  that inherits from it and adds the game's "Man the turrets" goal (task 149) to its leader and squad lists, as Universal Wasteland
+  Expansion's Turret Gunners package adds it to a town patrol (`TurretPackages`).
+- Once a fielded city guard or city watch squad is loaded at a town with turrets, its template's guard packages are swapped for their copies,
+  slots kept, through the engine's `SetSquadPackages` (`TurretCrews`). The engine gives each member one free turret of the town, so one
+  defender per turret, manned only while enemies are near; the rest fight as usual. Edge patrols man none.
 
 ## Barracks boxes
 

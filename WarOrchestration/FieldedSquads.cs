@@ -27,6 +27,11 @@ public sealed class FieldedSquads(WarContext war, NodePlaces places, PopulationD
     readonly Dictionary<int, FieldTag> _fielded = [];
 
     /// <summary>
+    /// The fielded defenders' turret manning.
+    /// </summary>
+    readonly TurretCrews _crews = new(war, data);
+
+    /// <summary>
     /// The commands due this tick.
     /// </summary>
     readonly List<SimCommand> _pending = [];
@@ -42,6 +47,7 @@ public sealed class FieldedSquads(WarContext war, NodePlaces places, PopulationD
     public void Ready(World world, bool fromSave)
     {
         _fielded.Clear();
+        _crews.Clear();
         _bodies.Clear();
         _retag.Clear();
         _townsDue.Clear();
@@ -79,6 +85,7 @@ public sealed class FieldedSquads(WarContext war, NodePlaces places, PopulationD
         }
 
         _townsDue.Clear();
+        _crews.Step(world, _fielded);
         Retag(world);
         if (action is not null || world.Tick % ViewEveryTicks == 0) Publish(world, action ?? war.View.LastAction);
     }

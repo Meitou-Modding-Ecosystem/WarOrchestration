@@ -70,6 +70,6 @@ A `needs-release` label means the merged change only reaches players after promo
 ## This repo
 
 - War Orchestration (`WarOrchestration/`, mod id `war.orchestration`, slug `war-orchestration`; docs `docs/war-orchestration.md`): fields
-  Logistics Core's stocked squads as platoons, with debug tools. Pure code, no records (`WarOrchestration.mod` ships empty). Locks Logistics
+  Logistics Core's stocked squads as platoons, with debug tools. Its records are made in the late data pass (guard packages' turret copies); `WarOrchestration.mod` ships empty. Locks Logistics
   Core in `meitou.lock.json`, so `engine` follows the lock's engine commit; don't move it on its own.
 - Design: WarOrchestration #42. A thin contract that implementations (Dustlife) build on; never invent balance numbers, ask the owner.
