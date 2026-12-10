@@ -25,6 +25,11 @@ public sealed class NodePlaces
     readonly Dictionary<string, NodePlace> _places;
 
     /// <summary>
+    /// The places by site index.
+    /// </summary>
+    readonly Dictionary<int, NodePlace> _bySite = [];
+
+    /// <summary>
     /// The places of <paramref name="sites"/> that have an instance id.
     /// </summary>
     public NodePlaces(IEnumerable<TownSite> sites)
@@ -35,7 +40,8 @@ public sealed class NodePlaces
             if (string.IsNullOrEmpty(site.InstanceId)) continue;
 
             string id = TownPrefix + site.InstanceId;
-            _places.TryAdd(id, new NodePlace(id, site.Index, site.Position));
+            var place = new NodePlace(id, site.Index, site.Position);
+            if (_places.TryAdd(id, place)) _bySite.TryAdd(site.Index, place);
         }
     }
 
@@ -43,6 +49,11 @@ public sealed class NodePlaces
     /// The place of <paramref name="nodeId"/>; null for a node with no placed town (a mod's own node).
     /// </summary>
     public NodePlace? Find(string nodeId) => _places.GetValueOrDefault(nodeId);
+
+    /// <summary>
+    /// The place at site index <paramref name="site"/>; null for a site that is no node.
+    /// </summary>
+    public NodePlace? AtSite(int site) => _bySite.GetValueOrDefault(site);
 
     /// <summary>
     /// A point on the ground plane (X, Z).
