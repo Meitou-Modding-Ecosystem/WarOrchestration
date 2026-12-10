@@ -19,6 +19,7 @@ sealed class TestLogistics
     public readonly Dictionary<string, SquadType> Types = new(StringComparer.Ordinal);
     public readonly List<StockedPerson> PeopleList = [];
     public readonly List<long> Killed = [];
+    public readonly List<(long Person, long Hours)> KnockedOut = [];
 
     public string ModId => "war.orchestration";
 
@@ -62,6 +63,12 @@ sealed class TestLogistics
         if (PeopleList.RemoveAll(p => p.Id == personId) == 0) return StockResult.UnknownPerson;
 
         Killed.Add(personId);
+        return StockResult.Done;
+    }
+
+    public StockResult KnockOut(long personId, long hours)
+    {
+        KnockedOut.Add((personId, hours));
         return StockResult.Done;
     }
 }

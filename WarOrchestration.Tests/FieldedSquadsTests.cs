@@ -5,6 +5,7 @@ using Meitou.Data.Fcs;
 using Meitou.Data.Gameplay;
 using Meitou.Data.World;
 using Meitou.Simulation;
+using Meitou.Simulation.Bodies;
 using Meitou.Simulation.Factions;
 using Meitou.Simulation.Population;
 
@@ -190,5 +191,75 @@ public sealed class FieldedSquadsTests
         Assert.Equal(1, s.System.View.Rows.Single(r => r.Node.Id == StackId).FieldedSquads);
     }
 
+    /// <summary>
+    /// Catches a producing town's defenders left in the stock when the town loads, other stocked squads fielded with them, a second load fielding
+    /// the same people again, or a town nobody producing holds getting any.
+    /// </summary>
+    [Fact]
+    public void A_producing_towns_defenders_are_fielded_when_it_loads_and_nothing_else()
+    {
+        using var s = Start(guards: 4);
+        string guard = $"role:{Holy}:CityGuard", watch = $"role:{Holy}:CityWatch", raiders = $"role:{Holy}:CityRaiders";
+        s.Logistics.Types[guard] = TestLogistics.Type(guard, "city guard", "guards", 4);
+        s.Logistics.Types[watch] = TestLogistics.Type(watch, "city watch", "pair", 2);
+        s.Logistics.Types[raiders] = TestLogistics.Type(raiders, "city raiders", "guards", 4);
+        s.Logistics.Stock(StackId, guard, 4);
+        s.Logistics.Stock(StackId, watch, 2);
+        s.Logistics.Stock(StackId, raiders, 4);
+        int site = s.Population.Data.Sites.Single().Index;
 
+        s.System.TownLoaded(s.World, new TownSiteNotice(1, site));
+        s.System.SlowWorld(s.World);
+        s.System.TownLoaded(s.World, new TownSiteNotice(2, site));
+        s.System.SlowWorld(s.World);
+
+        Assert.Equal([guard, watch], s.System.Fielded.Values.Select(t => t.SquadType).Order(StringComparer.Ordinal));
+        Assert.Equal(6, s.System.Fielded.Values.Sum(t => t.People.Count));
+    }
+
+    /// <summary>
+    /// Catches a town held by a faction with no defenders in the stock (not producing) getting its stock fielded on load.
+    /// </summary>
+    [Fact]
+    public void A_town_without_defenders_in_its_stock_fields_nothing_when_it_loads()
+    {
+        using var s = Start(guards: 4);
+
+        s.System.TownLoaded(s.World, new TownSiteNotice(1, s.Population.Data.Sites.Single().Index));
+        s.System.SlowWorld(s.World);
+
+        Assert.Empty(s.System.Fielded);
+    }
+
+    /// <summary>
+    /// Catches a death in the field waiting for the recall before the stock hears it, the same person killed twice, or a save keeping the dead
+    /// in the platoon's tag.
+    /// </summary>
+    [Fact]
+    public void Each_death_in_the_field_kills_one_person_in_the_stock_at_once()
+    {
+        using var s = Start(guards: 4);
+        s.System.Field(s.World, StackId);
+        int id = s.System.Fielded.Keys.Single();
+
+        s.System.Died(s.World, new CharacterDeath(1, CharacterId.None, "", 0, id, default, DeathSite.OffScreenFight, CharacterId.None, -1));
+        s.System.Died(s.World, new CharacterDeath(1, CharacterId.None, "", 0, id, default, DeathSite.OffScreenFight, CharacterId.None, -1));
+        s.System.SlowWorld(s.World);
+
+        Assert.Equal([1L, 2], s.Logistics.Killed);
+        Assert.Equal([3L, 4], s.System.Fielded[id].People);
+        Assert.Equal(s.System.Fielded[id].Write(), Platoon(s, id).ModTags[WarOrchestrationEntry.Id]);
+        Assert.Equal("Stack: recalled 1 squads, 0 people died in the field.", s.System.Recall(s.World, StackId));
+    }
+
+    /// <summary>
+    /// Catches a knockout turned into no time out (the person would fight on in the stock) or a KO timer read as hours.
+    /// </summary>
+    [Theory]
+    [InlineData(0f, 1L)]
+    [InlineData(59f, 1L)]
+    [InlineData(61f, 2L)]
+    [InlineData(600f, 10L)]
+    public void A_knockout_is_the_engines_timer_in_whole_hours_at_least_one(float minutes, long hours) =>
+        Assert.Equal(hours, FieldedSquads.KnockoutHours(minutes));
 }

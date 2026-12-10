@@ -1,5 +1,6 @@
 using Logistics;
 using Meitou.Simulation;
+using Meitou.Simulation.Bodies;
 using Meitou.Simulation.Factions;
 using Meitou.Simulation.Population;
 
@@ -7,11 +8,11 @@ namespace War.Orchestration;
 
 /// <summary>
 /// War Orchestration in one world (docs/war-orchestration.md): fields a node's stocked squads as real platoons held at the node, takes them out
-/// again, carries deaths in the world back to Logistics Core's stock, and keeps the debug tools' view. The platoons' tags are saved with them, so
-/// the system keeps no save of its own.
+/// again, fields a producing town's defenders whenever the town loads, carries deaths and knockouts in the world back to Logistics Core's stock as
+/// they happen, and keeps the debug tools' view. The platoons' tags are saved with them, so the system keeps no save of its own.
 /// </summary>
 public sealed class FieldedSquads(WarContext war, NodePlaces places, PopulationData data, PopulationSystem? population)
-    : IWorldReady, IPlatoonObserver
+    : IWorldReady, IPlatoonObserver, ITownLifecycleObserver, ICharacterDeathObserver, IKnockoutObserver
 {
     #region Fielding
 
@@ -41,6 +42,9 @@ public sealed class FieldedSquads(WarContext war, NodePlaces places, PopulationD
     public void Ready(World world, bool fromSave)
     {
         _fielded.Clear();
+        _bodies.Clear();
+        _retag.Clear();
+        _townsDue.Clear();
         foreach (var platoon in world.Platoons.All)
         {
             if (platoon.ModTags.TryGetValue(war.ModId, out string? text) && FieldTag.Read(text) is { } tag) _fielded[platoon.Id] = tag;
@@ -69,20 +73,33 @@ public sealed class FieldedSquads(WarContext war, NodePlaces places, PopulationD
         }
 
         _pending.Clear();
+        foreach (string nodeId in _townsDue)
+        {
+            if (FieldDefenders(world, nodeId) is { } fielded) war.Log(action = fielded);
+        }
+
+        _townsDue.Clear();
+        Retag(world);
         if (action is not null || world.Tick % ViewEveryTicks == 0) Publish(world, action ?? war.View.LastAction);
     }
 
     /// <summary>
     /// Fields the node's ready stock not yet in the field (of <paramref name="onlyType"/> alone when set); returns what happened.
     /// </summary>
-    public string Field(World world, string nodeId, string? onlyType = null)
+    public string Field(World world, string nodeId, string? onlyType = null) =>
+        Field(world, nodeId, onlyType is null ? null : t => t == onlyType);
+
+    /// <summary>
+    /// Fields the node's ready stock not yet in the field of the squad types <paramref name="keep"/> accepts (all when null).
+    /// </summary>
+    string Field(World world, string nodeId, Func<string, bool>? keep)
     {
         if (war.Api.Node(nodeId) is not { } node) return $"No node {nodeId}.";
         if (places.Find(nodeId) is not { } place) return $"{node.Name} has no placed town: nothing to field.";
         if (population is null) return "No population system: nothing fielded.";
 
         var fielded = FieldedPeople();
-        var plan = SquadPlan.For(node, war.Api.People(nodeId), war.Api.FindSquadType, fielded.Contains, onlyType);
+        var plan = SquadPlan.For(node, war.Api.People(nodeId), war.Api.FindSquadType, fielded.Contains, keep);
         int made = 0, people = 0, refused = 0;
         foreach (var squad in plan.Squads)
         {
@@ -129,6 +146,40 @@ public sealed class FieldedSquads(WarContext war, NodePlaces places, PopulationD
 
     #endregion
 
+    #region Town defenders
+
+    /// <summary>
+    /// The nodes whose towns loaded since the last slow world.
+    /// </summary>
+    readonly List<string> _townsDue = [];
+
+    /// <inheritdoc />
+    public void TownLoaded(World world, in TownSiteNotice notice)
+    {
+        if (places.AtSite(notice.Site) is { } place && !_townsDue.Contains(place.NodeId)) _townsDue.Add(place.NodeId);
+    }
+
+    /// <inheritdoc />
+    public void TownUnloading(World world, in TownSiteNotice notice)
+    {
+    }
+
+    /// <summary>
+    /// Fields the ready defenders of a node held by a producing faction that are not in the field yet; null when the node is not one or has
+    /// none left to field.
+    /// </summary>
+    public string? FieldDefenders(World world, string nodeId)
+    {
+        if (war.Api.Node(nodeId) is not { } node || !Defenders.Producing(node, war.Api.Stock(nodeId))) return null;
+
+        var types = Defenders.TypesAt(node);
+        var fielded = FieldedPeople();
+        bool due = war.Api.People(nodeId).Any(p => p.State == PersonState.Ready && types.Contains(p.SquadType) && !fielded.Contains(p.Id));
+        return due ? "Town loaded. " + Field(world, nodeId, types.Contains) : null;
+    }
+
+    #endregion
+
     #region Recalling and deaths
 
     /// <summary>
@@ -152,7 +203,7 @@ public sealed class FieldedSquads(WarContext war, NodePlaces places, PopulationD
             }
 
             died += KillLast(tag, dead);
-            _fielded.Remove(id);
+            Forget(id);
             recalled++;
         }
 
@@ -163,7 +214,9 @@ public sealed class FieldedSquads(WarContext war, NodePlaces places, PopulationD
     /// <inheritdoc />
     public void PlatoonChanged(World world, in PlatoonNotice notice)
     {
-        if (notice.Kind != PlatoonEvent.Removed || !_fielded.Remove(notice.Platoon.Id, out var tag)) return;
+        if (notice.Kind != PlatoonEvent.Removed || !_fielded.TryGetValue(notice.Platoon.Id, out var tag)) return;
+
+        Forget(notice.Platoon.Id);
         if (notice.Gone is not (PlatoonGone.LostFight or PlatoonGone.NoMembers)) return;
 
         int died = KillLast(tag, tag.People.Count);
@@ -190,6 +243,103 @@ public sealed class FieldedSquads(WarContext war, NodePlaces places, PopulationD
         }
 
         return died;
+    }
+
+    #endregion
+
+    #region Live deaths and knockouts
+
+    /// <summary>
+    /// The person each fielded body stands for, given at its first death or knockout.
+    /// </summary>
+    readonly Dictionary<CharacterId, (int Platoon, long Person)> _bodies = [];
+
+    /// <summary>
+    /// The platoons whose tags lost people since the last slow world.
+    /// </summary>
+    readonly HashSet<int> _retag = [];
+
+    /// <inheritdoc />
+    public void Died(World world, in CharacterDeath death)
+    {
+        int platoon = death.Platoon >= 0 && _fielded.ContainsKey(death.Platoon) ? death.Platoon : PlatoonOf(world, death.Victim);
+        if (platoon < 0 || PersonOf(death.Victim, platoon) is not { } person) return;
+
+        _bodies.Remove(death.Victim);
+        var tag = _fielded[platoon];
+        _fielded[platoon] = tag with { People = [.. tag.People.Where(p => p != person)] };
+        _retag.Add(platoon);
+        if (war.Handle.Kill(person) == StockResult.Done) war.Log($"{tag.NodeId}: a fielded {tag.SquadType} died; person {person} died in the stock.");
+    }
+
+    /// <inheritdoc />
+    public void KnockoutChanged(World world, in KnockoutChange change)
+    {
+        if (!change.Unconscious) return;
+
+        int platoon = PlatoonOf(world, change.Character);
+        if (platoon < 0 || PersonOf(change.Character, platoon) is not { } person) return;
+
+        war.Handle.KnockOut(person, KnockoutHours(change.KoTimer));
+    }
+
+    /// <summary>
+    /// How long a knocked-out body's person is out in the stock: the engine's own KO timer (game minutes) in whole hours, at least one.
+    /// </summary>
+    public static long KnockoutHours(float koMinutes) => Math.Max(1, (long)Math.Ceiling(koMinutes / 60f));
+
+    /// <summary>
+    /// The fielded platoon a loaded character is a member of; -1 for none.
+    /// </summary>
+    int PlatoonOf(World world, CharacterId character)
+    {
+        if (character == default) return -1;
+        if (_bodies.TryGetValue(character, out var body)) return body.Platoon;
+
+        foreach (int id in _fielded.Keys)
+        {
+            if (world.Platoons.Find(id) is { SquadId: >= 0 } p && world.Squads.Find(p.SquadId) is { } squad && squad.Members.Contains(character))
+                return id;
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    /// The person a body of <paramref name="platoon"/> stands for: the one given before, else the tag's first person no body has yet (a body
+    /// off screen, which is no character, always takes the next free person). Null when every person is taken.
+    /// </summary>
+    long? PersonOf(CharacterId body, int platoon)
+    {
+        if (body != default && _bodies.TryGetValue(body, out var known)) return known.Person;
+
+        var taken = _bodies.Values.Where(b => b.Platoon == platoon).Select(b => b.Person).ToHashSet();
+        long? free = _fielded[platoon].People.Where(p => !taken.Contains(p)).Select(p => (long?)p).FirstOrDefault();
+        if (free is { } person && body != default) _bodies[body] = (platoon, person);
+        return free;
+    }
+
+    /// <summary>
+    /// Drops a platoon that left the field, with its bodies.
+    /// </summary>
+    void Forget(int platoon)
+    {
+        _fielded.Remove(platoon);
+        _retag.Remove(platoon);
+        foreach (var body in _bodies.Where(b => b.Value.Platoon == platoon).Select(b => b.Key).ToList()) _bodies.Remove(body);
+    }
+
+    /// <summary>
+    /// Writes the tags of the platoons that lost people, so a save keeps only the living.
+    /// </summary>
+    void Retag(World world)
+    {
+        foreach (int id in _retag)
+        {
+            if (_fielded.TryGetValue(id, out var tag) && world.Platoons.Find(id) is { } platoon) platoon.ModTags[war.ModId] = tag.Write();
+        }
+
+        _retag.Clear();
     }
 
     #endregion
