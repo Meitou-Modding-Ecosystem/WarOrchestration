@@ -6,11 +6,21 @@ using Meitou.Simulation.Population;
 namespace War.Orchestration;
 
 /// <summary>
-/// The war.orchestration entry (meitou.json "entry", docs/war-orchestration.md): takes Logistics Core's API, adds the world system that fields
-/// nodes' stocked squads, and the debug tools.
+/// The war.orchestration entry (meitou.json "entry", docs/war-orchestration.md) and its API (<see cref="IWarOrchestrationApi"/>): takes Logistics
+/// Core's API, adds the world systems that field nodes' stocked squads and stand producing towns' own guards down, the settings and the debug tools.
 /// </summary>
-public sealed class WarOrchestrationEntry : IMod
+public sealed class WarOrchestrationEntry : IMod, IWarOrchestrationApi
 {
+    /// <summary>
+    /// What the mod's parts share, once initialised.
+    /// </summary>
+    WarContext? _war;
+
+    /// <summary>
+    /// The residents other mods keep, until <see cref="Initialize"/> hands them to the context.
+    /// </summary>
+    readonly ResidentKeeps _keeps = new();
+
     /// <summary>
     /// The mod's manifest id.
     /// </summary>
@@ -26,10 +36,26 @@ public sealed class WarOrchestrationEntry : IMod
     {
         var api = context.Dependency<ILogisticsApi>(LogisticsCoreId)
             ?? throw new InvalidOperationException("War Orchestration needs Logistics Core (logistics.core).");
-        var war = new WarContext(context.Id, api, context.Log);
+        var war = new WarContext(context.Id, api, context.Log, _keeps);
+        var settings = new WarSettings();
+        context.AddSettings(settings);
+        _war = war;
         context.AddSystem("fielded-squads", build => Build(war, build), SystemAnchor.End);
+        context.AddSystem("town-guards", build => Guards(war, settings, build), SystemAnchor.End);
         new DebugTools(war).Register(context);
     }
+
+    /// <inheritdoc />
+    public void KeepResidents(string templateId) => (_war?.Keeps ?? _keeps).Template(templateId);
+
+    /// <inheritdoc />
+    public void KeepCharacter(string characterId) => (_war?.Keeps ?? _keeps).Character(characterId);
+
+    /// <summary>
+    /// A world's town guards system.
+    /// </summary>
+    static TownGuards Guards(WarContext war, WarSettings settings, SystemBuildContext build) =>
+        new(war, new NodePlaces(build.Data.Sites), build.Data, settings, EngineHooks.Engine);
 
     /// <summary>
     /// A world's system, with the world's node places and population.

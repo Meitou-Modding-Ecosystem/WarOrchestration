@@ -5,7 +5,7 @@ namespace War.Orchestration;
 /// <summary>
 /// What every part of the mod shares: its id, Logistics Core's API and the mod's handle there, the log, and the debug tools' latest view.
 /// </summary>
-public sealed class WarContext(string modId, ILogisticsApi api, Action<string> log)
+public sealed class WarContext(string modId, ILogisticsApi api, Action<string> log, ResidentKeeps? keeps = null)
 {
     /// <summary>
     /// The latest view; swapped whole, so the host thread always reads a complete one.
@@ -26,6 +26,11 @@ public sealed class WarContext(string modId, ILogisticsApi api, Action<string> l
     /// The mod's handle with Logistics Core (stock commands in serial phases).
     /// </summary>
     public ILogisticsMod Handle { get; } = api.For(modId);
+
+    /// <summary>
+    /// The residents other mods keep on duty.
+    /// </summary>
+    public ResidentKeeps Keeps { get; } = keeps ?? new();
 
     /// <summary>
     /// Where messages go.
