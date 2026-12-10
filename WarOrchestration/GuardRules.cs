@@ -24,6 +24,13 @@ public sealed class GuardRules
     public static IReadOnlyList<string> GuardPackageNames { get; } = ["patrol map (short range)"];
 
     /// <summary>
+    /// Parts of AI package names that give a squad a job besides guarding (turrets, corpse carts, hive rites, workers, housemates, squatters,
+    /// refugees): a squad running one stays on duty whatever guard package it also runs. Found in Universal Wasteland Expansion's town squads.
+    /// </summary>
+    public static IReadOnlyList<string> JobPackageParts { get; } =
+        ["turret gunner", "corpse disposal", "sacrifice", "worker", "resident", "squatter", "refugee"];
+
+    /// <summary>
     /// How many characters must share a dialogue package for it to be generic talk rather than someone's own (structural, not balance).
     /// </summary>
     public const int GenericDialogueUse = 2;
@@ -76,16 +83,32 @@ public sealed class GuardRules
     }
 
     /// <summary>
-    /// Whether a SQUAD_TEMPLATE runs a guard AI package.
+    /// Whether an AI package gives a squad a job besides guarding, by name (<see cref="JobPackageParts"/>).
+    /// </summary>
+    public static bool JobPackage(string name)
+    {
+        string lower = name.Trim().ToLowerInvariant();
+        return JobPackageParts.Any(lower.Contains);
+    }
+
+    /// <summary>
+    /// Whether a SQUAD_TEMPLATE runs a guard AI package and no package with another job.
     /// </summary>
     public bool GuardSquad(string templateId)
     {
         if (_guardTemplates.TryGetValue(templateId, out bool known)) return known;
 
-        bool guard = _db.Find(templateId) is { } t && t.GetReferences("AI packages").Any(p => _db.Find(p.TargetStringId) is { } r && GuardPackage(r.Name));
+        var names = PackageNames(templateId);
+        bool guard = names.Any(GuardPackage) && !names.Any(JobPackage);
         _guardTemplates[templateId] = guard;
         return guard;
     }
+
+    /// <summary>
+    /// The names of a SQUAD_TEMPLATE's AI packages.
+    /// </summary>
+    List<string> PackageNames(string templateId) =>
+        _db.Find(templateId) is { } t ? [.. t.GetReferences("AI packages").Select(p => _db.Find(p.TargetStringId)?.Name).OfType<string>()] : [];
 
     /// <summary>
     /// Whether a character record is a generic soldier: not a unique, no conversation of its own, and generic talk or rank and file.

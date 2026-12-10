@@ -32,7 +32,9 @@ nodes and their squad stock through `ILogisticsApi` and fields them in the world
   despawned: the setting off, the town kept, or the mod gone brings them back, and a save writes them as members.
 - Judged by function, not by which mod made them (`GuardRules`), on whichever version of the town is active: squads of the node holder's faction
   whose SQUAD_TEMPLATE runs a guard AI package (a name holding `gate guard`, `guard town`, `guard military patrol base`, `police station`,
-  `patrol town 24hr` or `guard building 24hr service law`, or exactly `Patrol map (short range)`). Police count as the city watch.
+  `patrol town 24hr` or `guard building 24hr service law`, or exactly `Patrol map (short range)`) and no package with another job (a name
+  holding `turret gunner`, `corpse disposal`, `sacrifice`, `worker`, `resident`, `squatter` or `refugee`, as Universal Wasteland Expansion's
+  turret gunners, corpse carts and mixed barracks run). Police count as the city watch.
 - Of those squads only members stand down, never the squad leader (the Police Chief, captains), a slave, a unique, a character with a conversation
   of its own, or one whose dialogue packages are someone's own (a package shared by fewer than 2 characters, unless the character is rank and file:
   placed 2 or more at a time in some squad). Shops, noble houses, throne rooms, HQs, civilians, prisoners and bar squads other than patrols run
@@ -48,8 +50,8 @@ nodes and their squad stock through `ILogisticsApi` and fields them in the world
   Core stock pays for it (`BarracksStock`, through the engine's `IStockFillFilter`, MeitouClientSandbox PR 227, found by reflection; a build
   without it fills them from the vendor lists as before).
 - The squad's vendor lists still pick which weapons and armour; each unit is cut to what the node's `vanilla:weapons` / `vanilla:armour` stock
-  pays for (`GoodForItem`) and taken from the stock as it goes in, so looting the boxes drains the town. Anything else the lists rolled is left
-  out. An empty stock leaves the boxes empty.
+  pays for (`GoodForItem`) and taken from the stock as it goes in, so looting the boxes drains the town. Anything else the lists rolled (books,
+  research, drink, junk) stays as rolled. An empty stock leaves no weapons or armour.
 - Same scope as standing the guards down: off with **Replace town guards**, and not in towns that keep their guards. Each fill is logged.
 
 ## Deaths and recalls

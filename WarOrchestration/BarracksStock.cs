@@ -8,7 +8,8 @@ namespace War.Orchestration;
 /// <summary>
 /// Fills a producing town's barracks boxes from its node's Logistics Core weapons and armour stock (docs/war-orchestration.md "Barracks boxes"):
 /// when the engine fills the home of a guard squad of the node's holder, the vendor lists still choose which weapons and armour, but the node's
-/// stock decides how many, and every unit placed leaves the stock, so looting the boxes drains the town. Anything else the lists rolled is left out.
+/// stock decides how many, and every unit placed leaves the stock, so looting the boxes drains the town. Anything else the lists rolled (books,
+/// research, drink, junk) stays as rolled.
 /// </summary>
 public sealed class BarracksStock(WarContext war, NodePlaces places, PopulationData data, WarSettings settings)
 {
@@ -52,12 +53,12 @@ public sealed class BarracksStock(WarContext war, NodePlaces places, PopulationD
     }
 
     /// <summary>
-    /// Cuts a unit to what the node's stock pays for and takes that from the stock; false (leave it out) for a unit that isn't weapons or armour
-    /// or that the stock can't pay one of.
+    /// Cuts a weapons or armour unit to what the node's stock pays for and takes that from the stock; false (leave it out) for one the stock can't
+    /// pay one of. Any other unit stays.
     /// </summary>
     bool Stocked(string nodeId, ItemInstance unit, Dictionary<string, double> stock, Dictionary<string, double> taken)
     {
-        if (war.Api.GoodForItem(unit.Record) is not { PerItem: > 0 } good || Array.IndexOf(Goods, good.Good) < 0) return false;
+        if (war.Api.GoodForItem(unit.Record) is not { PerItem: > 0 } good || Array.IndexOf(Goods, good.Good) < 0) return true;
 
         int count = (int)Math.Min(unit.Quantity, Math.Floor(stock.GetValueOrDefault(good.Good) / good.PerItem + 1e-9));
         if (count <= 0) return false;
