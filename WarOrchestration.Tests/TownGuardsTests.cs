@@ -39,13 +39,15 @@ public sealed class TownGuardsTests
     }
 
     /// <summary>
-    /// Turret gunners on a town patrol (no town houses them): a guard package beside a job package.
+    /// Turret gunners on a town patrol and a corpse cart under a guard package (no town houses them).
     /// </summary>
-    static FcsRecord Turrets()
+    static FcsRecord[] JobSquads()
     {
-        var t = Template("turrets", "Holy Turret Gunners", "guard-pkg", ("leader", "soldier", 1), ("squad", "soldier", 2));
-        t.References["AI packages"] = [Ref("turret-pkg"), Ref("guard-pkg")];
-        return t;
+        var turrets = Template("turrets", "Holy Turret Gunners", "guard-pkg", ("leader", "soldier", 1), ("squad", "soldier", 2));
+        turrets.References["AI packages"] = [Ref("turret-pkg"), Ref("guard-pkg")];
+        var corpses = Template("corpses", "Holy Corpse Disposal", "guard-pkg", ("leader", "soldier", 1), ("squad", "soldier", 2));
+        corpses.References["AI packages"] = [Ref("corpse-pkg"), Ref("guard-pkg")];
+        return [turrets, corpses];
     }
 
     internal static PopulationData Data()
@@ -62,13 +64,13 @@ public sealed class TownGuardsTests
         file.Records.AddRange([
             Rec("204-gamedata.base", FcsRecordType.Faction, "Nameless"), Rec(Holy, FcsRecordType.Faction, "The Holy Nation"), race,
             Rec("guard-pkg", FcsRecordType.AiPackage, "Guard town"), Rec("shop-pkg", FcsRecordType.AiPackage, "Shop"),
-            Rec("turret-pkg", FcsRecordType.AiPackage, "Turret Gunners"),
+            Rec("turret-pkg", FcsRecordType.AiPackage, "Turret Gunners"), Rec("corpse-pkg", FcsRecordType.AiPackage, "Cannibal Hunters corpse disposal"),
             Rec("soldier-talk", FcsRecordType.DialoguePackage, "Holy guard"), Rec("hero-talk", FcsRecordType.DialoguePackage, "Hero"),
             Character("captain", "Captain"), Character("soldier", "Soldier", "soldier-talk"), Character("soldier2", "Soldier", "soldier-talk"),
             Character("soldier3", "Soldier", "soldier-talk"), Character("hero", "Hero", "hero-talk"), Character("shop-guard", "Shop Guard"),
             Template("barracks", "Holy Barracks", "guard-pkg", ("leader", "captain", 1), ("squad", "soldier", 3), ("squad2", "hero", 1)),
             Template("shop", "Holy Shop", "shop-pkg", ("leader", "shop-guard", 1), ("squad", "shop-guard", 1)),
-            Turrets(), town]);
+            .. JobSquads(), town]);
         var db = new GameDatabase();
         db.Apply(file, "test.mod");
         return PopulationData.Create(db, [new TownPlacement("9-test-INGAME", "stack", StackAt, null)]);
@@ -193,24 +195,26 @@ public sealed class TownGuardsTests
     public void Guard_packages_are_known_by_name(string name, bool guard) => Assert.Equal(guard, GuardRules.GuardPackage(name));
 
     /// <summary>
-    /// Catches a squad with a guard package and a job package (turret gunners) stood down.
+    /// Catches a squad with a guard package and a job package (a corpse cart) stood down, or turret gunners kept on duty (towns have them
+    /// unevenly, so they stand down with the guards).
     /// </summary>
     [Fact]
-    public void A_guard_squad_with_another_job_stays()
+    public void A_guard_squad_with_another_job_stays_but_turret_gunners_stand_down()
     {
         var rules = new GuardRules(Data().Db);
 
         Assert.True(rules.GuardSquad("barracks"));
-        Assert.False(rules.GuardSquad("turrets"));
+        Assert.True(rules.GuardSquad("turrets"));
+        Assert.False(rules.GuardSquad("corpses"));
         Assert.False(rules.GuardSquad("shop"));
     }
 
     /// <summary>
-    /// Catches Universal Wasteland Expansion's turret gunners, corpse carts, hive rites, worker guards or barracks housemates taken for plain guards.
+    /// Catches Universal Wasteland Expansion's corpse carts, hive rites, worker guards or barracks housemates taken for plain guards.
     /// </summary>
     [Theory]
-    [InlineData("Turret Gunners", true)]
-    [InlineData("Turret Gunners +law enforcer", true)]
+    [InlineData("Turret Gunners", false)]
+    [InlineData("Turret Gunners +law enforcer", false)]
     [InlineData("Cannibal Hunters corpse disposal", true)]
     [InlineData("South drone sacrifice", true)]
     [InlineData("workers2 and guards1", true)]
