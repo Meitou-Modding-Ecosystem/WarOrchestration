@@ -1,4 +1,5 @@
 using Logistics;
+using Meitou.Data.Fcs;
 using Meitou.Modding;
 using Meitou.Simulation;
 using Meitou.Simulation.Population;
@@ -9,7 +10,7 @@ namespace War.Orchestration;
 /// The war.orchestration entry (meitou.json "entry", docs/war-orchestration.md) and its API (<see cref="IWarOrchestrationApi"/>): takes Logistics
 /// Core's API, adds the world systems that field nodes' stocked squads, stand producing towns' own guards down and stock their barracks, the settings and the debug tools.
 /// </summary>
-public sealed class WarOrchestrationEntry : IMod, IWarOrchestrationApi
+public sealed class WarOrchestrationEntry : IMod, IModDataPhase, IWarOrchestrationApi
 {
     /// <summary>
     /// What the mod's parts share, once initialised.
@@ -44,6 +45,18 @@ public sealed class WarOrchestrationEntry : IMod, IWarOrchestrationApi
         context.AddSystem("town-guards", build => Guards(war, settings, build), SystemAnchor.End);
         if (StockFillHook.Engine is { } filter) context.AddSystem("barracks-stock", build => Barracks(war, settings, build, filter), SystemAnchor.End);
         new DebugTools(war).Register(context);
+    }
+
+    /// <inheritdoc />
+    public void EditData(ModDataContext context) { }
+
+    /// <summary>
+    /// Adds the guard packages' turret copies (<see cref="TurretPackages"/>), late so other mods' guard packages are in.
+    /// </summary>
+    public void EditLateData(ModDataContext context)
+    {
+        int made = TurretPackages.Derive(context.Data, (id, name) => context.Add(id, FcsRecordType.AiPackage, name));
+        context.Log(made > 0 ? $"{made} guard packages can man turrets." : "No turret task in the data: defenders man no turrets.");
     }
 
     /// <inheritdoc />
