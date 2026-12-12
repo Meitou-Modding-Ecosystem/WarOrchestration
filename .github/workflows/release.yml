@@ -16,13 +16,13 @@ jobs:
   release-gate:
     permissions:
       contents: read
-    uses: TheIvoryDisaster/GutenStructure/.github/workflows/release-gate.yml@5dc76952e11014b8c75699f474734c4e444eb5ea
+    uses: TheIvoryDisaster/GutenStructure/.github/workflows/release-gate.yml@376e79c91e04d6e9ffbac13bef637e97cc072ef7
 
   release:
     needs: release-gate
     permissions:
       contents: write
-    uses: TheIvoryDisaster/GutenStructure/.github/workflows/package-meitou-mod.yml@5dc76952e11014b8c75699f474734c4e444eb5ea
+    uses: TheIvoryDisaster/GutenStructure/.github/workflows/package-meitou-mod.yml@376e79c91e04d6e9ffbac13bef637e97cc072ef7
     with:
       mod-folder: WarOrchestration
       slug: war-orchestration
