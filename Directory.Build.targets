@@ -4,6 +4,10 @@
   <Import Project="build/gutenstructure/msbuild/Meitou.Frameworks.targets"
     Condition="Exists('$(MSBuildThisFileDirectory)build/gutenstructure/msbuild/Meitou.Frameworks.targets')" />
 
+  <!-- The What's new window, for a mod that keeps a changes.json (GutenStructure docs/whats-new.md). -->
+  <Import Project="build/gutenstructure/msbuild/Meitou.WhatsNew.targets"
+    Condition="Exists('$(MSBuildThisFileDirectory)build/gutenstructure/msbuild/Meitou.WhatsNew.targets')" />
+
   <!-- The engine and GutenStructure are git submodules; a clone made without them (or a pull that added one) has empty folders. Fail first, and say
        how to fix it, before restore and build report missing projects and a missing TargetFramework. -->
   <Target Name="MeitouCheckSubmodules" BeforeTargets="Restore;_GenerateRestoreProjectSpec;_CheckForInvalidConfigurationAndPlatform"

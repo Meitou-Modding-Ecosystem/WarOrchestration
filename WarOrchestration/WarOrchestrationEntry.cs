@@ -1,3 +1,4 @@
+using GutenStructure.WhatsNew;
 using Logistics;
 using Meitou.Data.Fcs;
 using Meitou.Modding;
@@ -39,7 +40,7 @@ public sealed class WarOrchestrationEntry : IMod, IModDataPhase, IWarOrchestrati
             ?? throw new InvalidOperationException("War Orchestration needs Logistics Core (logistics.core).");
         var war = new WarContext(context.Id, api, context.Log, _keeps);
         var settings = new WarSettings();
-        context.AddSettings(settings);
+        WhatsNewWindow.Add(context, context.AddSettings(settings));
         _war = war;
         context.AddSystem("fielded-squads", build => Build(war, build), SystemAnchor.End);
         context.AddSystem("town-guards", build => Guards(war, settings, build), SystemAnchor.End);
