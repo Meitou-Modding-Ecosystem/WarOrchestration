@@ -32,7 +32,8 @@ MeitouModTemplate and copy it to the others. Procedures (local build broken, new
 Policy: [GutenStructure docs/versioning.md](https://github.com/TheIvoryDisaster/GutenStructure/blob/beta/docs/versioning.md). The parts that
 bite:
 
-- A mod's version lives only in its `meitou.json`; the assembly reads it. Bump it in any PR that changes what players get.
+- A mod's version lives only in its `meitou.json`; the assembly reads it. Bump it in any PR that changes what players get, and add a line
+  for players at the top of `<Mod>/changes.json` (the What's new window, GutenStructure docs/whats-new.md).
 - Meitou refuses a DLL that references a newer engine assembly than the running game. Releases stamp the engine `X.Y.Z.0`; the submodule
   builds `1.0.0.0`. So `Directory.Build.rsp` (`-p:AssemblyVersion=<floor>.0`) stamps the references as the oldest supported release.
 - `gameVersion` = `">=<floor> <cap>"`. Floor = the rsp version = the release of the pinned engine tag (a nightly counts as the release

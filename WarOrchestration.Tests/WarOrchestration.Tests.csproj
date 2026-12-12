@@ -6,6 +6,8 @@
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <!-- The What's new window's shared tests (GutenStructure docs/whats-new.md). -->
+    <MeitouWhatsNewTests>true</MeitouWhatsNewTests>
     <RootNamespace>War.Orchestration.Tests</RootNamespace>
   </PropertyGroup>
 
