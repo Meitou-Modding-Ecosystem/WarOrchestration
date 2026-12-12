@@ -1,4 +1,14 @@
 {
   "format": 1,
-  "frameworks": []
+  "frameworks": [
+    {
+      "id": "logistics.core",
+      "repo": "Meitou-Modding-Ecosystem/LogisticsCore",
+      "tag": "logistics-core-0.4.1-beta.5acb38f",
+      "asset": "LogisticsCore-0.4.1-beta.5acb38f.zip",
+      "sha256": "84bfacf4a451b699e3cacd2130f55a638d0269dfa1687b2121b3a1c524b099a5",
+      "folder": "LogisticsCore",
+      "engine": "42a627118416f3e3ebfe9ccc2719645c82f7396e"
+    }
+  ]
 }
