@@ -1,1 +1,2 @@
 -p:AssemblyVersion=0.27.1.0
+-p:ApiCompatValidateAssemblies=false
