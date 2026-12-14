@@ -1,0 +1,16 @@
+{
+  "id": "war.orchestration",
+  "version": "0.5.1",
+  "apiVersion": 2,
+  "gameVersion": ">=0.25.0",
+  "dependencies": [
+    {
+      "id": "logistics.core",
+      "version": ">=0.4.0 <0.5.0"
+    }
+  ],
+  "assemblies": [
+    "WarOrchestration.dll"
+  ],
+  "entry": "War.Orchestration.WarOrchestrationEntry"
+}
