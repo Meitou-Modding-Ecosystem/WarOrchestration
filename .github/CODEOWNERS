@@ -1,7 +1,6 @@
-# Owners must approve PRs touching their paths. Later lines win.
-# Any one member of the team can give the code-owner approval.
+# Owners are asked to review PRs touching their paths, and must approve them on main and release. Later lines win.
 
-*                         @Meitou-Modding-Ecosystem/super-maintainers
+*                         @TheIvoryDisaster
 
 # No owner: PRs that only move the engine or framework pins request nobody. Keep these below the catch-all.
 /engine
