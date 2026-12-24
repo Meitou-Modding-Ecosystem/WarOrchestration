@@ -74,6 +74,31 @@ nodes and their squad stock through `ILogisticsApi` and fields them in the world
 - A fielded platoon removed because it lost an off-screen fight or had nobody left (`PlatoonGone.LostFight`, `NoMembers`) kills all its people
   in the stock. Removed for any other reason, the stock keeps them.
 
+## Road squads
+
+Logistics Core's caravans and parties on the road (`Caravans()`, `Parties()`) take the field as real squads near the player (`RoadSquads`,
+setting **Road squads near you**, on by default), every 300 ticks:
+
+- One whose point on its road (its road's two placed towns, `Along` of the way) is between 2.5 and 7 km (25,000 and 70,000 units) of the
+  nearest of the player's living people takes the field, nearest first, while the shared budget has room. A road with an end that is not a
+  placed town is skipped.
+- **Shared budget.** At most 4 real squads at once for every mod's off-screen parties (`RealSquadBudget`). Other mods (Dustlife) claim and
+  give back theirs through `IWarOrchestrationApi.ClaimRealSquad` / `ReleaseRealSquad` with a key `<modId>:<name>`.
+- **Squad.** The faction's Logistics Core role type (`role:<faction>:<Role>`): a caravan its guarded or weak caravan, a war band city raiders,
+  a saboteur or blockader warlords, an assassin the assassination squad, a patrol the edge patrol, any other party bandit raiders; a faction
+  without that role uses its bandit raiders. People = points over the type's points a head, at least 1, at most the type's squad size.
+- It spawns within 400 units of its road point, held in the mod's name (`HoldPlatoon`), tagged `road|<caravan|party>|<id>|<people>|<standing>`,
+  and Logistics Core is told (`Field`): from then on the simulation never fights it. Its stand-in is sent toward the town it walks
+  `Toward` (`SendPlatoon`); once loaded its people get a move order there each look, none while one of them fights. A party holding its road
+  stays.
+- **Settling.** Fewer of its people alive than at the last look scales its points in Logistics Core by the share left (`SettleCaravan`,
+  `SettleParty`); none left, or its platoon removed for a lost fight or no members, beats it there (a caravan taken by the player, its goods
+  gone). Its goods are carried in the ledger only, not as items.
+- **Leaving.** Past 7 km of all the player's people, or once its caravan or party has left the road (arrived, taken), it despawns and goes
+  back to the simulation (`Field(..., false)`); a despawn the engine refuses is tried again next look.
+- **Load.** Road squads are found again by their tags; a caravan or party Logistics Core says this mod fields with no platoon left counts as
+  beaten.
+
 ## Debug tools
 
 The `wo-*` commands and the F10 War Orchestration rows, with Logistics Core's `lc` commands, for play-testing: [testing.md](testing.md).

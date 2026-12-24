@@ -30,6 +30,10 @@ public sealed class WarSettings
     /// <summary>
     /// The mod version whose What's new window the player closed ("" for none; GutenStructure docs/whats-new.md). Never shown in the menu.
     /// </summary>
+    [Setting("Road squads near you", Hint = "Logistics Core's caravans and war parties take the field as real squads between 2.5 and 7 km from your "
+        + "people, at most 4 at once shared with other mods' parties. What happens to them goes back to Logistics Core.")]
+    public bool RoadSquads { get; set; } = true;
+
     [Setting("What's new seen at", VisibleWhen = nameof(HideSeenVersion))]
     public string SeenVersion { get; set; } = "";
 

@@ -24,6 +24,11 @@ public sealed class WarOrchestrationEntry : IMod, IModDataPhase, IWarOrchestrati
     readonly ResidentKeeps _keeps = new();
 
     /// <summary>
+    /// The real squads every mod's off-screen parties share near the player.
+    /// </summary>
+    readonly RealSquadBudget _budget = new();
+
+    /// <summary>
     /// The mod's manifest id.
     /// </summary>
     public const string Id = "war.orchestration";
@@ -43,6 +48,7 @@ public sealed class WarOrchestrationEntry : IMod, IModDataPhase, IWarOrchestrati
         WhatsNewWindow.Add(context, context.AddSettings(settings));
         _war = war;
         context.AddSystem("fielded-squads", build => Build(war, build), SystemAnchor.End);
+        context.AddSystem("road-squads", build => Roads(war, settings, build), SystemAnchor.End);
         context.AddSystem("town-guards", build => Guards(war, settings, build), SystemAnchor.End);
         if (StockFillHook.Engine is { } filter) context.AddSystem("barracks-stock", build => Barracks(war, settings, build, filter), SystemAnchor.End);
         new DebugTools(war).Register(context);
@@ -65,6 +71,21 @@ public sealed class WarOrchestrationEntry : IMod, IModDataPhase, IWarOrchestrati
 
     /// <inheritdoc />
     public void KeepCharacter(string characterId) => (_war?.Keeps ?? _keeps).Character(characterId);
+
+    /// <inheritdoc />
+    public int RealSquadCap => _budget.Cap;
+
+    /// <inheritdoc />
+    public bool ClaimRealSquad(string key) => _budget.Claim(key);
+
+    /// <inheritdoc />
+    public void ReleaseRealSquad(string key) => _budget.Release(key);
+
+    /// <summary>
+    /// The road squads system on a world's data.
+    /// </summary>
+    RoadSquads Roads(WarContext war, WarSettings settings, SystemBuildContext build) =>
+        new(war, new NodePlaces(build.Data.Sites), build.Data, build.Standard.OfType<PopulationSystem>().FirstOrDefault(), settings, _budget);
 
     /// <summary>
     /// A world's town guards system.

@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.6.0",
+    "lines": [
+      "Logistics Core's caravans and war parties take the field as real squads between 2.5 and 7 km from your people, at most 4 at once.",
+      "What happens to them in the world goes back to Logistics Core: losses cut their strength, and a beaten caravan never arrives."
+    ]
+  },
+  {
     "version": "0.5.1",
     "lines": [
       "A town's stocked squads take the field as platoons.",

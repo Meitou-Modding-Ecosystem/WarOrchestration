@@ -80,6 +80,51 @@ sealed class TestLogistics
         return StockResult.Done;
     }
 
+    public readonly List<RoadCaravan> CaravanList = [];
+    public readonly List<RoadParty> PartyList = [];
+    public readonly List<(RoadUnit Unit, long Id, double Share)> Settled = [];
+
+    public IReadOnlyList<RoadCaravan> Caravans() => CaravanList;
+    public IReadOnlyList<RoadParty> Parties() => PartyList;
+
+    /// <summary>
+    /// Fields or hands back a caravan or party as Logistics Core does: one dependent at a time, refused off the road.
+    /// </summary>
+    public RoadResult Field(RoadUnit unit, long id, bool fielded)
+    {
+        string? by = fielded ? ModId : null;
+        if (unit == RoadUnit.Caravan)
+        {
+            int i = CaravanList.FindIndex(c => c.Trip == id);
+            if (i < 0) return RoadResult.NotOnRoad;
+            if (CaravanList[i].FieldedBy == by) return RoadResult.NoChange;
+
+            CaravanList[i] = CaravanList[i] with { FieldedBy = by };
+            return RoadResult.Done;
+        }
+
+        int j = PartyList.FindIndex(p => p.Id == id);
+        if (j < 0) return RoadResult.NotOnRoad;
+        if (PartyList[j].FieldedBy == by) return RoadResult.NoChange;
+
+        PartyList[j] = PartyList[j] with { FieldedBy = by };
+        return RoadResult.Done;
+    }
+
+    public RoadResult SettleCaravan(long trip, double guardShare, IReadOnlyDictionary<string, double> goodsLeft, string? takenBy)
+    {
+        Settled.Add((RoadUnit.Caravan, trip, guardShare));
+        if (guardShare <= 0) CaravanList.RemoveAll(c => c.Trip == trip);
+        return RoadResult.Done;
+    }
+
+    public RoadResult SettleParty(long id, double share)
+    {
+        Settled.Add((RoadUnit.Party, id, share));
+        if (share <= 0) PartyList.RemoveAll(p => p.Id == id);
+        return RoadResult.Done;
+    }
+
     public StockResult KnockOut(long personId, long hours)
     {
         KnockedOut.Add((personId, hours));
