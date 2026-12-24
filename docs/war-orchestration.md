@@ -66,7 +66,8 @@ nodes and their squad stock through `ILogisticsApi` and fields them in the world
 ## Deaths and recalls
 
 - Each death of a fielded body kills one person in the stock at once (`ICharacterDeathObserver`; an off-screen fight's dead too), and the
-  platoon's tag drops that person at the next serial step. A body stands for the tag's first person no other body has taken yet.
+  platoon's tag drops that person at the next serial step. A body stands for the tag's first person no other body has taken yet. Deaths and
+  recalls count only the tag's people still in the stock (a save between a death and that step keeps the dead person in the tag).
 - A knocked-out body knocks its person out in the stock (`KnockOut`) for the engine's KO timer in whole hours, at least one.
 - Recalling despawns the node's fielded platoons (`DespawnPlatoon`). People whose bodies died in the world die in the stock (`Kill`): a loaded
   squad's dead members not reported yet, counted against the squad's people, the last ones of the tag first. A platoon the engine cannot despawn now (its
