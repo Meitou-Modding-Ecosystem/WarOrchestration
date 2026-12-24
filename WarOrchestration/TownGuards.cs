@@ -24,7 +24,8 @@ public sealed class TownGuards(WarContext war, NodePlaces places, PopulationData
     readonly List<(int Site, long Tick)> _due = [];
 
     /// <summary>
-    /// The town sites whose guards stand down now.
+    /// The town sites whose guards stand down now. A site stays listed while its town is unloaded: its withheld guards leave the world with their
+    /// squads, still withheld, until they are released.
     /// </summary>
     readonly HashSet<int> _standing = [];
 
@@ -56,8 +57,13 @@ public sealed class TownGuards(WarContext war, NodePlaces places, PopulationData
         if (places.AtSite(notice.Site) is not null) _due.Add((notice.Site, notice.Tick));
     }
 
-    /// <inheritdoc />
-    public void TownUnloading(World world, in TownSiteNotice notice) => _standing.Remove(notice.Site);
+    /// <summary>
+    /// Nothing: the town's guards stay withheld with their squads while it is unloaded, so its site stays among <see cref="Standing"/> to be
+    /// released when the town is kept or the setting is turned off.
+    /// </summary>
+    public void TownUnloading(World world, in TownSiteNotice notice)
+    {
+    }
 
     /// <inheritdoc />
     public void SlowWorld(World world)
