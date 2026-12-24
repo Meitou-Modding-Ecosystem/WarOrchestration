@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.7.1",
+    "lines": [
+      "Town guards that stood down come back when you turn Replace town guards off or keep the town, even while you are far from it."
+    ]
+  },
+  {
     "version": "0.7.0",
     "lines": [
       "A caravan near you carries its goods as real items. What you take from its people leaves Logistics Core's stores.",

@@ -164,6 +164,28 @@ public sealed class TownGuardsTests
     }
 
     /// <summary>
+    /// Catches guards withheld in a town that has since unloaded (they leave the world withheld with their squad) kept from duty when the town is
+    /// kept or the setting turned off while it is away.
+    /// </summary>
+    [Fact]
+    public void Guards_of_a_town_that_unloaded_come_back_when_it_is_kept_or_the_setting_is_off()
+    {
+        using var s = Start();
+
+        s.System.TownUnloading(s.World, new TownSiteNotice(s.World.Tick, s.Site));
+        s.Settings.KeepGuardsIn = "stack";
+        s.World.RunTick();
+        Assert.Equal([s.Site], s.Released);
+
+        s.Settings.KeepGuardsIn = "";
+        s.System.StandDown(s.World, s.Site);
+        s.System.TownUnloading(s.World, new TownSiteNotice(s.World.Tick, s.Site));
+        s.Settings.ReplaceTownGuards = false;
+        s.World.RunTick();
+        Assert.Equal([s.Site, -1], s.Released);
+    }
+
+    /// <summary>
     /// Catches another mod's opt-out ignored.
     /// </summary>
     [Fact]
