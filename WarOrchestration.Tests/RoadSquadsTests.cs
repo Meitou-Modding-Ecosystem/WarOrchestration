@@ -23,12 +23,16 @@ public sealed class RoadSquadsTests
     static FcsRecord Rec(string id, FcsRecordType type, string name) => new() { StringId = id, Flags = 0x10, Name = name, RecordType = type };
     static FcsReference Ref(string id, int v0 = 0, int v1 = 0) => new(id, v0, v1, 0);
 
-    static PopulationData Data()
+    /// <summary>
+    /// The test's game data; with <paramref name="ownRations"/> each guard starts with that many rations of his own.
+    /// </summary>
+    static PopulationData Data(int ownRations = 0)
     {
         var race = Rec("race", FcsRecordType.Race, "Testers");
         race.Floats["walk speed"] = 15;
         var guard = Rec("guard", FcsRecordType.Character, "Guard");
         guard.References["race"] = [Ref("race", 100)];
+        if (ownRations > 0) guard.References["inventory"] = [Ref("ration", ownRations)];
         var template = Rec("guards", FcsRecordType.SquadTemplate, "Holy Guards");
         template.References["squad"] = [Ref("guard", 6)];
         var faction = Rec(Holy, FcsRecordType.Faction, "The Holy Nation");
@@ -55,7 +59,7 @@ public sealed class RoadSquadsTests
     /// The world, Logistics Core and the system; with <paramref name="loading"/> the population loads squads round a focus each tick and the system
     /// steps only when a test calls it.
     /// </summary>
-    static Setup Start(bool loading = false)
+    static Setup Start(bool loading = false, int ownRations = 0)
     {
         var lc = new TestLogistics();
         lc.NodeList.Add(TestLogistics.Node(StackId, "Stack", Holy));
@@ -66,7 +70,7 @@ public sealed class RoadSquadsTests
             lc.Types[id] = TestLogistics.Type(id, role, "guards", 6, Holy);
         }
 
-        var data = Data();
+        var data = Data(ownRations);
         var population = new PopulationSystem(data, new PopulationSettings { CheckEveryTicks = loading ? 1 : new PopulationSettings().CheckEveryTicks });
         var war = new WarContext(WarOrchestrationEntry.Id, lc.Api, _ => { });
         var budget = new RealSquadBudget();
@@ -232,8 +236,15 @@ public sealed class RoadSquadsTests
 
         Assert.Equal(17, back!.Squad);
         Assert.Equal(tag.Given, back.Given);
+        Assert.Null(back.Own);
         Assert.Null(CargoTag.Read("x|food=1"));
         Assert.Null(CargoTag.Read("17|food=-1"));
+
+        var own = new CargoTag(17, tag.Given, new Dictionary<string, int> { ["food"] = 4 });
+        Assert.Equal("17|food=12,mod:odd=name=3|food=4", own.Write());
+        Assert.Equal(own.Own, CargoTag.Read(own.Write())!.Own);
+        Assert.Null(CargoTag.Read("17|food=1|food=x"));
+        Assert.Null(CargoTag.Read("17|food=1|food=1|food=1"));
     }
 
     #endregion
@@ -401,9 +412,9 @@ public sealed class RoadSquadsTests
     /// <summary>
     /// A loaded caravan squad with its rations on its people: the caravan fielded with the player 3 km off and the world focused on its stand-in.
     /// </summary>
-    static (Setup Setup, int Platoon) LoadedCaravan(double food = 12)
+    static (Setup Setup, int Platoon) LoadedCaravan(double food = 12, int ownRations = 0)
     {
-        var s = Start(loading: true);
+        var s = Start(loading: true, ownRations: ownRations);
         s.Logistics.ItemGoods["ration"] = new ItemGood("food", 1);
         s.Logistics.CaravanList.Add(Caravan(7) with { Goods = new Dictionary<string, double> { ["food"] = food } });
         s.World.TellReady(false);
@@ -484,6 +495,24 @@ public sealed class RoadSquadsTests
         TakeRation(s.World, id);
         s.System.Step(s.World, [Away(30_000)]);
         Assert.Equal(11, Assert.Single(s.Logistics.CaravanGoods).Goods["food"], 6);
+    }
+
+    /// <summary>
+    /// Catches items the caravan's people had of their own counted as its goods: taking as many items as it was given left its goods whole while
+    /// its people still held their own.
+    /// </summary>
+    [Fact]
+    public void Items_its_people_had_of_their_own_never_hide_the_goods_taken_from_a_caravan()
+    {
+        var (s, id) = LoadedCaravan(ownRations: 2);
+        using var _ = s;
+        Assert.Equal(24, Rations(s.World, id));
+
+        for (int i = 0; i < 12; i++) TakeRation(s.World, id);
+        s.System.Step(s.World, [Away(30_000)]);
+
+        Assert.Equal(0, Assert.Single(s.Logistics.CaravanGoods).Goods["food"], 6);
+        Assert.Equal(new Dictionary<string, int> { ["food"] = 0 }, CargoTag.Read(s.World.Platoons.Find(id)!.ModTags[WarOrchestrationEntry.Id + ".cargo"])!.Given);
     }
 
     /// <summary>

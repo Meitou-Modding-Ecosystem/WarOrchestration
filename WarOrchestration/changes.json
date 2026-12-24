@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.7.4",
+    "lines": [
+      "Goods you take from a caravan leave Logistics Core's stores even when its people carried the same items of their own."
+    ]
+  },
+  {
     "version": "0.7.3",
     "lines": [
       "A save made just after a fielded soldier died no longer costs a living soldier when you recall the squad."

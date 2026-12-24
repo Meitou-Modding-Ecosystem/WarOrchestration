@@ -13,34 +13,61 @@ namespace War.Orchestration;
 public sealed record CargoItem(string Item, double PerItem);
 
 /// <summary>
-/// What a caravan's squad was given to carry (docs/war-orchestration.md "Cargo"): the squad that got it and the items given per good. Kept in the
-/// platoon's tag <c>&lt;modId&gt;.cargo</c> as <c>&lt;squad&gt;|&lt;good&gt;=&lt;items&gt;,...</c>.
+/// What a caravan's squad was given to carry (docs/war-orchestration.md "Cargo"): the squad that got it, the items given per good, and the items of
+/// those goods its people had of their own before (<paramref name="Own"/>; null: none). Kept in the platoon's tag <c>&lt;modId&gt;.cargo</c> as
+/// <c>&lt;squad&gt;|&lt;good&gt;=&lt;items&gt;,...</c>, with <c>|&lt;good&gt;=&lt;items&gt;,...</c> of their own after it when they had any.
 /// </summary>
-public sealed record CargoTag(int Squad, IReadOnlyDictionary<string, int> Given)
+public sealed record CargoTag(int Squad, IReadOnlyDictionary<string, int> Given, IReadOnlyDictionary<string, int>? Own = null)
 {
+    /// <summary>
+    /// The items of each good the people had of their own (<see cref="Own"/>), empty when none.
+    /// </summary>
+    public IReadOnlyDictionary<string, int> OwnItems => Own ?? new Dictionary<string, int>();
+
     /// <summary>
     /// The tag as text.
     /// </summary>
-    public string Write() => Squad.ToString(CultureInfo.InvariantCulture) + "|"
-        + string.Join(',', Given.OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}={g.Value.ToString(CultureInfo.InvariantCulture)}"));
+    public string Write()
+    {
+        string text = Squad.ToString(CultureInfo.InvariantCulture) + "|" + Counts(Given);
+        return OwnItems.Any(o => o.Value > 0) ? text + "|" + Counts(OwnItems.Where(o => o.Value > 0)) : text;
+    }
 
     /// <summary>
     /// A tag read back; null for text that is not one.
     /// </summary>
     public static CargoTag? Read(string? text)
     {
-        if (string.IsNullOrEmpty(text) || text.Split('|') is not [var squad, var given]) return null;
-        if (!int.TryParse(squad, NumberStyles.Integer, CultureInfo.InvariantCulture, out int id)) return null;
+        if (string.IsNullOrEmpty(text)) return null;
 
+        string[] parts = text.Split('|');
+        if (parts.Length is not (2 or 3) || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int id)) return null;
+        if (Counts(parts[1]) is not { } given) return null;
+
+        var own = parts.Length == 3 ? Counts(parts[2]) : new Dictionary<string, int>(StringComparer.Ordinal);
+        return own is null ? null : new CargoTag(id, given, own.Count > 0 ? own : null);
+    }
+
+    /// <summary>
+    /// Counts per good as text, by good.
+    /// </summary>
+    static string Counts(IEnumerable<KeyValuePair<string, int>> counts) =>
+        string.Join(',', counts.OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}={g.Value.ToString(CultureInfo.InvariantCulture)}"));
+
+    /// <summary>
+    /// Counts per good read back; null for text that is not that.
+    /// </summary>
+    static Dictionary<string, int>? Counts(string text)
+    {
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (string part in given.Split(',', StringSplitOptions.RemoveEmptyEntries))
+        foreach (string part in text.Split(',', StringSplitOptions.RemoveEmptyEntries))
         {
             int at = part.LastIndexOf('=');
             if (at <= 0 || !int.TryParse(part[(at + 1)..], NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) || n < 0) return null;
             counts[part[..at]] = n;
         }
 
-        return new CargoTag(id, counts);
+        return counts;
     }
 }
 
@@ -90,6 +117,13 @@ public static class CargoPlan
 
         return left;
     }
+
+    /// <summary>
+    /// The items of each good carried that count as the caravan's: those carried past what its people had of their own, so anything taken of a
+    /// good counts against what was given first.
+    /// </summary>
+    public static Dictionary<string, int> OfCargo(IReadOnlyDictionary<string, int> carried, IReadOnlyDictionary<string, int> own) =>
+        carried.ToDictionary(c => c.Key, c => Math.Max(0, c.Value - own.GetValueOrDefault(c.Key)), StringComparer.Ordinal);
 
     /// <summary>
     /// Whether any item given is no longer carried.
