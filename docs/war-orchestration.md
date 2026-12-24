@@ -98,7 +98,8 @@ setting **Road squads near you**, on by default), every 300 ticks:
   item Logistics Core counts as it (`GoodForItem`) whose units per item are nearest 1, its units over that rounded down (`CargoPlan`). A good
   with no item, or past their room, stays in the ledger only. Each look, items its living people no longer carry (looted, dropped, on the
   dead) leave the caravan's goods in Logistics Core. Kept in the platoon tag `war.orchestration.cargo` (`<squad>|<good>=<items>,...`); a
-  squad the engine makes again gets its goods again and its old items count for nothing.
+  squad the engine makes afresh gets its goods again and its old items count for nothing; one that comes back with its own people (from out
+  of the world or a save, `Squad.Restored`) keeps the items it was given.
 - **Raids.** A war party whose loaded squad comes within 300 m of the town it marched on raids it (`|raid` on its tag). The raid is won once it
   has stood two looks without a fight, lost when it is beaten, and Logistics Core judges it with that outcome (`SettleRaid`). A squad that
   reaches the town unloaded goes back to the simulation, which judges the raid.

@@ -83,6 +83,7 @@ sealed class TestLogistics
     public readonly List<RoadCaravan> CaravanList = [];
     public readonly List<RoadParty> PartyList = [];
     public readonly List<(RoadUnit Unit, long Id, double Share)> Settled = [];
+    public readonly List<(long Trip, double Share, Dictionary<string, double> Goods)> CaravanGoods = [];
 
     public IReadOnlyList<RoadCaravan> Caravans() => CaravanList;
     public IReadOnlyList<RoadParty> Parties() => PartyList;
@@ -114,6 +115,7 @@ sealed class TestLogistics
     public RoadResult SettleCaravan(long trip, double guardShare, IReadOnlyDictionary<string, double> goodsLeft, string? takenBy)
     {
         Settled.Add((RoadUnit.Caravan, trip, guardShare));
+        CaravanGoods.Add((trip, guardShare, new Dictionary<string, double>(goodsLeft, StringComparer.Ordinal)));
         if (guardShare <= 0) CaravanList.RemoveAll(c => c.Trip == trip);
         return RoadResult.Done;
     }

@@ -267,7 +267,7 @@ public sealed class RoadSquads(WarContext war, NodePlaces places, PopulationData
             return;
         }
 
-        var goods = tag.Unit == RoadUnit.Caravan ? GoodsLeft(world, id, squad.Id, living, caravans) : null;
+        var goods = tag.Unit == RoadUnit.Caravan ? GoodsLeft(world, id, squad, living, caravans) : null;
         if (standing >= tag.Standing && goods is null) return;
 
         double share = RoadPlan.Share(tag.Standing, standing);
@@ -280,9 +280,9 @@ public sealed class RoadSquads(WarContext war, NodePlaces places, PopulationData
     /// A caravan's goods once the items its living people no longer carry are gone (<see cref="CargoPlan.Left"/>); null when none are gone or its
     /// squad was not given them (a squad made again has none of its old items).
     /// </summary>
-    Dictionary<string, double>? GoodsLeft(World world, int id, int squad, IReadOnlyList<CharacterId> living, Dictionary<long, RoadCaravan> caravans)
+    Dictionary<string, double>? GoodsLeft(World world, int id, Squad squad, IReadOnlyList<CharacterId> living, Dictionary<long, RoadCaravan> caravans)
     {
-        if (!_cargoTags.TryGetValue(id, out var cargo) || cargo.Squad != squad || caravans.GetValueOrDefault(_fielded[id].Id) is not { } road) return null;
+        if (CargoOf(world, id, squad) is not { } cargo || caravans.GetValueOrDefault(_fielded[id].Id) is not { } road) return null;
 
         var carried = _cargo.Carried(world, living);
         if (!CargoPlan.AnyLost(cargo.Given, carried)) return null;
@@ -300,10 +300,24 @@ public sealed class RoadSquads(WarContext war, NodePlaces places, PopulationData
     {
         var tag = _fielded[id];
         if (tag.Unit != RoadUnit.Caravan || Loaded(world, id) is not { } squad || caravans.GetValueOrDefault(tag.Id) is not { } road) return;
-        if (_cargoTags.TryGetValue(id, out var cargo) && cargo.Squad == squad.Id) return;
+        if (CargoOf(world, id, squad) is not null) return;
 
         var given = _cargo.Give(world, Living(world, squad), CargoPlan.Units(road.Goods, _cargo.Items));
         SetCargo(world, id, new CargoTag(squad.Id, given));
+    }
+
+    /// <summary>
+    /// What a caravan's loaded squad was given to carry; null when it was given nothing yet. A squad that came back with its own people (from out of
+    /// the world or from a save: <see cref="Squad.Restored"/>) is the squad its people were given the items in, under a new id: the cargo follows it.
+    /// </summary>
+    CargoTag? CargoOf(World world, int id, Squad squad)
+    {
+        if (!_cargoTags.TryGetValue(id, out var cargo)) return null;
+        if (cargo.Squad == squad.Id) return cargo;
+        if (!squad.Restored) return null;
+
+        SetCargo(world, id, cargo with { Squad = squad.Id });
+        return _cargoTags[id];
     }
 
     /// <summary>
