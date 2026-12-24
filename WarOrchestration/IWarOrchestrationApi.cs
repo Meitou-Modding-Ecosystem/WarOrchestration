@@ -16,6 +16,22 @@ public interface IWarOrchestrationApi
     /// The characters of CHARACTER record <paramref name="characterId"/> stay on duty. Call in <c>Initialize</c>.
     /// </summary>
     void KeepCharacter(string characterId);
+
+    /// <summary>
+    /// How many real squads off-screen parties of every mod share near the player (docs/war-orchestration.md "Road squads").
+    /// </summary>
+    int RealSquadCap { get; }
+
+    /// <summary>
+    /// Takes one of the shared real squads for <paramref name="key"/> (<c>&lt;modId&gt;:&lt;name&gt;</c>): true when the key holds one now, false
+    /// when none is free. Give it back with <see cref="ReleaseRealSquad"/> once the squad leaves the world.
+    /// </summary>
+    bool ClaimRealSquad(string key);
+
+    /// <summary>
+    /// Gives back <paramref name="key"/>'s real squad.
+    /// </summary>
+    void ReleaseRealSquad(string key);
 }
 
 /// <summary>
