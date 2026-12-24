@@ -284,7 +284,7 @@ public sealed class RoadSquads(WarContext war, NodePlaces places, PopulationData
     {
         if (CargoOf(world, id, squad) is not { } cargo || caravans.GetValueOrDefault(_fielded[id].Id) is not { } road) return null;
 
-        var carried = _cargo.Carried(world, living);
+        var carried = CargoPlan.OfCargo(_cargo.Carried(world, living), cargo.OwnItems);
         if (!CargoPlan.AnyLost(cargo.Given, carried)) return null;
 
         var left = CargoPlan.Left(road.Goods, cargo.Given, carried, _cargo.Items);
@@ -294,7 +294,8 @@ public sealed class RoadSquads(WarContext war, NodePlaces places, PopulationData
     }
 
     /// <summary>
-    /// Gives a loaded caravan squad its goods as items once per squad made (<see cref="CargoPlan.Units"/>).
+    /// Gives a loaded caravan squad its goods as items once per squad made (<see cref="CargoPlan.Units"/>), noting the items of those goods its
+    /// people had of their own.
     /// </summary>
     void Ship(World world, int id, Dictionary<long, RoadCaravan> caravans)
     {
@@ -302,8 +303,10 @@ public sealed class RoadSquads(WarContext war, NodePlaces places, PopulationData
         if (tag.Unit != RoadUnit.Caravan || Loaded(world, id) is not { } squad || caravans.GetValueOrDefault(tag.Id) is not { } road) return;
         if (CargoOf(world, id, squad) is not null) return;
 
-        var given = _cargo.Give(world, Living(world, squad), CargoPlan.Units(road.Goods, _cargo.Items));
-        SetCargo(world, id, new CargoTag(squad.Id, given));
+        var people = Living(world, squad);
+        var own = _cargo.Carried(world, people);
+        var given = _cargo.Give(world, people, CargoPlan.Units(road.Goods, _cargo.Items));
+        SetCargo(world, id, new CargoTag(squad.Id, given, own.Count > 0 ? own : null));
     }
 
     /// <summary>
