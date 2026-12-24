@@ -253,6 +253,29 @@ public sealed class FieldedSquadsTests
     }
 
     /// <summary>
+    /// Catches a save made between a death and the tag's rewrite: loaded, the tag still lists the person who died, so the next death in the field
+    /// went to that person (nobody died in the stock) and a recall by count killed a living person at the end of the tag.
+    /// </summary>
+    [Fact]
+    public void A_person_dead_in_the_stock_but_still_in_a_loaded_tag_takes_no_living_person_with_them()
+    {
+        using var s = Start(guards: 4);
+        s.System.Field(s.World, StackId);
+        int id = s.System.Fielded.Keys.Single();
+        s.System.Died(s.World, new CharacterDeath(1, CharacterId.None, "", 0, id, default, DeathSite.OffScreenFight, CharacterId.None, -1));
+        s.System.Ready(s.World, fromSave: true);
+        Assert.Equal([1L, 2, 3, 4], s.System.Fielded[id].People);
+
+        s.System.Died(s.World, new CharacterDeath(1, CharacterId.None, "", 0, id, default, DeathSite.OffScreenFight, CharacterId.None, -1));
+        Assert.Equal([1L, 2], s.Logistics.Killed);
+
+        Platoon(s, id).Size = 1;
+        s.System.Recall(s.World, StackId);
+        Assert.Equal([1L, 2, 4], s.Logistics.Killed);
+        Assert.Equal([3L], s.Logistics.People(StackId).Select(p => p.Id));
+    }
+
+    /// <summary>
     /// Catches a knockout turned into no time out (the person would fight on in the stock) or a KO timer read as hours.
     /// </summary>
     [Theory]

@@ -202,7 +202,8 @@ public sealed class FieldedSquads(WarContext war, NodePlaces places, PopulationD
         foreach (int id in ids)
         {
             var tag = _fielded[id];
-            int dead = world.Platoons.Find(id) is { } platoon ? tag.People.Count - Math.Min(tag.People.Count, Living(world, platoon)) : 0;
+            int known = InStock(tag).Count;
+            int dead = world.Platoons.Find(id) is { } platoon ? known - Math.Min(known, Living(world, platoon)) : 0;
             if (!population.DespawnPlatoon(world, id) && world.Platoons.Find(id) is not null)
             {
                 busy++;
@@ -244,13 +245,20 @@ public sealed class FieldedSquads(WarContext war, NodePlaces places, PopulationD
     int KillLast(FieldTag tag, int count)
     {
         int died = 0;
-        foreach (long person in tag.People.Skip(tag.People.Count - Math.Clamp(count, 0, tag.People.Count)))
+        var people = InStock(tag);
+        foreach (long person in people.Skip(people.Count - Math.Clamp(count, 0, people.Count)))
         {
             if (war.Handle.Kill(person) == StockResult.Done) died++;
         }
 
         return died;
     }
+
+    /// <summary>
+    /// The tag's people still in the stock: a save made between a death and the tag's rewrite (<see cref="Retag"/>) loads a tag that still lists
+    /// the person who died.
+    /// </summary>
+    List<long> InStock(FieldTag tag) => [.. tag.People.Where(p => war.Api.Person(p) is not null)];
 
     #endregion
 
@@ -321,7 +329,7 @@ public sealed class FieldedSquads(WarContext war, NodePlaces places, PopulationD
         if (body != default && _bodies.TryGetValue(body, out var known)) return known.Person;
 
         var taken = _bodies.Values.Where(b => b.Platoon == platoon).Select(b => b.Person).ToHashSet();
-        long? free = _fielded[platoon].People.Where(p => !taken.Contains(p)).Select(p => (long?)p).FirstOrDefault();
+        long? free = InStock(_fielded[platoon]).Where(p => !taken.Contains(p)).Select(p => (long?)p).FirstOrDefault();
         if (free is { } person && body != default) _bodies[body] = (platoon, person);
         return free;
     }

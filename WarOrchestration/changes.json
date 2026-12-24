@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.7.3",
+    "lines": [
+      "A save made just after a fielded soldier died no longer costs a living soldier when you recall the squad."
+    ]
+  },
+  {
     "version": "0.7.2",
     "lines": [
       "A caravan that leaves your sight and comes back, or loads from a save, no longer carries its goods twice."
