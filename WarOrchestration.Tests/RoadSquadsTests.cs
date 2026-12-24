@@ -149,6 +149,88 @@ public sealed class RoadSquadsTests
         Assert.True(budget.Claim("dustlife:2"));
     }
 
+    [Fact]
+    public void A_raiding_party_s_tag_reads_back_raiding_and_an_old_tag_reads_as_not()
+    {
+        var raiding = new RoadTag(RoadUnit.Party, 3, 6, 5, Raiding: true);
+
+        Assert.Equal(raiding, RoadTag.Read(raiding.Write()));
+        Assert.EndsWith("|raid", raiding.Write());
+        Assert.False(RoadTag.Read("road|party|3|6|5")!.Raiding);
+        Assert.Null(RoadTag.Read("road|party|3|6|5|loot"));
+    }
+
+    [Fact]
+    public void A_meeting_party_spawns_toward_its_own_side_of_the_caravan_at_most_200_m_off()
+    {
+        Assert.Equal(Midway + new Vector2(RoadPlan.MeetGap, 0), RoadPlan.Beside(Midway, Midway + new Vector2(9_000, 0)));
+        Assert.Equal(Midway + new Vector2(0, -500), RoadPlan.Beside(Midway, Midway + new Vector2(0, -500)));
+        Assert.Equal(RoadPlan.MeetGap, Vector2.Distance(Midway, RoadPlan.Beside(Midway, Midway)), 0.01f);
+    }
+
+    #endregion
+
+    #region Cargo
+
+    static readonly Dictionary<string, CargoItem> FoodAndPlates = new()
+    {
+        ["food"] = new CargoItem("ration", 1),
+        ["plates"] = new CargoItem("plate", 2.5),
+    };
+
+    [Fact]
+    public void Each_good_is_carried_as_the_item_whose_units_per_item_are_nearest_one()
+    {
+        var best = CargoPlan.Best([("ration", new ItemGood("food", 1)), ("feast", new ItemGood("food", 6)), ("crumb", new ItemGood("food", 0.5)),
+            ("plate", new ItemGood("plates", 2.5)), ("broken", new ItemGood("plates", 0))]);
+
+        Assert.Equal(new CargoItem("ration", 1), best["food"]);
+        Assert.Equal(new CargoItem("plate", 2.5), best["plates"]);
+    }
+
+    /// <summary>
+    /// Catches a caravan handing out more than it carries (goods made from nothing when looted) or a good with no item lost from the ledger.
+    /// </summary>
+    [Fact]
+    public void A_caravan_s_goods_become_whole_items_and_a_good_with_no_item_stays_in_the_ledger()
+    {
+        var units = CargoPlan.Units(new Dictionary<string, double> { ["food"] = 12.7, ["plates"] = 9, ["silk"] = 4 }, FoodAndPlates);
+
+        Assert.Equal(new Dictionary<string, int> { ["food"] = 12, ["plates"] = 3 }, units);
+    }
+
+    /// <summary>
+    /// Catches loot that stays in the ledger (the caravan delivers what the player took) or items still carried counted as lost.
+    /// </summary>
+    [Fact]
+    public void Items_no_longer_carried_leave_the_ledger_and_the_rest_stays()
+    {
+        var goods = new Dictionary<string, double> { ["food"] = 12.7, ["plates"] = 9, ["silk"] = 4 };
+        var given = new Dictionary<string, int> { ["food"] = 12, ["plates"] = 3 };
+        var carried = new Dictionary<string, int> { ["food"] = 5, ["plates"] = 3, ["ration"] = 99 };
+
+        var left = CargoPlan.Left(goods, given, carried, FoodAndPlates);
+
+        Assert.Equal(5.7, left["food"], 9);
+        Assert.Equal(9, left["plates"]);
+        Assert.Equal(4, left["silk"]);
+        Assert.True(CargoPlan.AnyLost(given, carried));
+        Assert.False(CargoPlan.AnyLost(given, new Dictionary<string, int> { ["food"] = 12, ["plates"] = 4 }));
+    }
+
+    [Fact]
+    public void A_cargo_tag_reads_back()
+    {
+        var tag = new CargoTag(17, new Dictionary<string, int> { ["food"] = 12, ["mod:odd=name"] = 3 });
+
+        var back = CargoTag.Read(tag.Write());
+
+        Assert.Equal(17, back!.Squad);
+        Assert.Equal(tag.Given, back.Given);
+        Assert.Null(CargoTag.Read("x|food=1"));
+        Assert.Null(CargoTag.Read("17|food=-1"));
+    }
+
     #endregion
 
     #region In the world
@@ -270,6 +352,62 @@ public sealed class RoadSquadsTests
         Assert.Equal(RoadUnit.Party, Assert.Single(s.System.Fielded).Value.Unit);
         Assert.Equal([(RoadUnit.Caravan, 6L, 0.0)], s.Logistics.Settled);
         Assert.Equal(3, s.Budget.Free);
+    }
+
+    /// <summary>
+    /// Catches a caravan fielded alone while the party the simulation would have fought it with stays off screen, or a friendly party set on it.
+    /// </summary>
+    [Fact]
+    public void A_party_that_would_attack_a_caravan_on_its_road_takes_the_field_beside_it()
+    {
+        using var s = Start();
+        s.Logistics.CaravanList.Add(Caravan(1));
+        s.Logistics.PartyList.Add(Party(2) with { Along = 0.9 });
+        s.Logistics.PartyList.Add(Party(3) with { Along = 0.9 });
+        s.Logistics.Hostile.Add((2, 1));
+
+        s.System.Step(s.World, [Away(30_000)]);
+
+        var byUnit = s.System.Fielded.ToDictionary(f => (f.Value.Unit, f.Value.Id), f => s.World.Platoons.Find(f.Key)!);
+        float beside = RoadPlan.MeetGap + RoadSquads.SpawnSpread + 1;
+        Assert.InRange(Vector2.Distance(byUnit[(RoadUnit.Party, 2)].Position, Midway), 0, beside);
+        Assert.True(!byUnit.TryGetValue((RoadUnit.Party, 3), out var friendly) || Vector2.Distance(friendly.Position, Midway) > beside);
+    }
+
+    /// <summary>
+    /// Catches a raid that never ends (the party waits at the town for good) when its squad reaches the town unseen.
+    /// </summary>
+    [Fact]
+    public void A_war_party_that_reaches_its_town_off_screen_goes_back_to_the_simulation()
+    {
+        using var s = Start();
+        s.Logistics.PartyList.Add(Party(4) with { Along = 0.99 });
+        s.System.Step(s.World, [new Vector2(BadAt.X, BadAt.Z + 30_000)]);
+        int id = s.System.Fielded.Keys.Single();
+        s.World.Platoons.Find(id)!.Position = new Vector2(BadAt.X + 100, BadAt.Z);
+
+        s.System.Step(s.World, [new Vector2(BadAt.X, BadAt.Z + 30_000)]);
+
+        Assert.Empty(s.System.Fielded);
+        Assert.Null(s.Logistics.PartyList.Single().FieldedBy);
+        Assert.Empty(s.Logistics.Raids);
+    }
+
+    [Fact]
+    public void A_raiding_party_beaten_in_the_world_loses_its_raid()
+    {
+        using var s = Start();
+        s.Logistics.PartyList.Add(Party(5));
+        s.System.Step(s.World, [Away(30_000)]);
+        int id = s.System.Fielded.Keys.Single();
+        var platoon = s.World.Platoons.Find(id)!;
+        platoon.ModTags[WarOrchestrationEntry.Id] = new RoadTag(RoadUnit.Party, 5, 6, 6, Raiding: true).Write();
+        s.System.Ready(s.World, fromSave: true);
+
+        s.System.PlatoonChanged(s.World, new PlatoonNotice(1, PlatoonEvent.Removed, platoon, PlatoonGone.LostFight, -1));
+
+        Assert.Equal([(5L, false)], s.Logistics.Raids);
+        Assert.Empty(s.Logistics.Settled);
     }
 
     #endregion

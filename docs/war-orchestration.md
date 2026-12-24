@@ -93,7 +93,18 @@ setting **Road squads near you**, on by default), every 300 ticks:
   stays.
 - **Settling.** Fewer of its people alive than at the last look scales its points in Logistics Core by the share left (`SettleCaravan`,
   `SettleParty`); none left, or its platoon removed for a lost fight or no members, beats it there (a caravan taken by the player, its goods
-  gone). Its goods are carried in the ledger only, not as items.
+  gone).
+- **Cargo.** Once a caravan's squad is loaded, its goods go on its people as items, one at a time in turn while they have room: per good the
+  item Logistics Core counts as it (`GoodForItem`) whose units per item are nearest 1, its units over that rounded down (`CargoPlan`). A good
+  with no item, or past their room, stays in the ledger only. Each look, items its living people no longer carry (looted, dropped, on the
+  dead) leave the caravan's goods in Logistics Core. Kept in the platoon tag `war.orchestration.cargo` (`<squad>|<good>=<items>,...`); a
+  squad the engine makes again gets its goods again and its old items count for nothing.
+- **Raids.** A war party whose loaded squad comes within 300 m of the town it marched on raids it (`|raid` on its tag). The raid is won once it
+  has stood two looks without a fight, lost when it is beaten, and Logistics Core judges it with that outcome (`SettleRaid`). A squad that
+  reaches the town unloaded goes back to the simulation, which judges the raid.
+- **A fight on the road** (#36). When a caravan takes the field, each party on its road today that would attack it (`Attacks`) takes the field
+  too while the budget has room, within 200 m on its own side, and its people are ordered to attack the caravan's nearest people once both are
+  loaded.
 - **Leaving.** Past 7 km of all the player's people, or once its caravan or party has left the road (arrived, taken), it despawns and goes
   back to the simulation (`Field(..., false)`); a despawn the engine refuses is tried again next look.
 - **Load.** Road squads are found again by their tags; a caravan or party Logistics Core says this mod fields with no platoon left counts as
