@@ -38,8 +38,9 @@ public sealed class RoadSquadsTests
         var bad = Rec("bad", FcsRecordType.Town, "Bad Teeth");
         bad.Ints["type"] = (int)TownType.Town;
         bad.References["faction"] = [Ref(Holy)];
+        var ration = Rec("ration", FcsRecordType.Item, "Ration");
         var file = new FcsFile();
-        file.Records.AddRange([Rec("204-gamedata.base", FcsRecordType.Faction, "Nameless"), faction, race, guard, template, stack, bad]);
+        file.Records.AddRange([Rec("204-gamedata.base", FcsRecordType.Faction, "Nameless"), faction, race, guard, template, stack, bad, ration]);
         var db = new GameDatabase();
         db.Apply(file, "test.mod");
         return PopulationData.Create(db, [new TownPlacement("9-test-INGAME", "stack", StackAt, null), new TownPlacement("10-test-INGAME", "bad", BadAt, null)]);
@@ -50,7 +51,11 @@ public sealed class RoadSquadsTests
         public void Dispose() => World.Dispose();
     }
 
-    static Setup Start()
+    /// <summary>
+    /// The world, Logistics Core and the system; with <paramref name="loading"/> the population loads squads round a focus each tick and the system
+    /// steps only when a test calls it.
+    /// </summary>
+    static Setup Start(bool loading = false)
     {
         var lc = new TestLogistics();
         lc.NodeList.Add(TestLogistics.Node(StackId, "Stack", Holy));
@@ -62,13 +67,13 @@ public sealed class RoadSquadsTests
         }
 
         var data = Data();
-        var population = new PopulationSystem(data, new PopulationSettings());
+        var population = new PopulationSystem(data, new PopulationSettings { CheckEveryTicks = loading ? 1 : new PopulationSettings().CheckEveryTicks });
         var war = new WarContext(WarOrchestrationEntry.Id, lc.Api, _ => { });
         var budget = new RealSquadBudget();
         var settings = new WarSettings();
         var system = new RoadSquads(war, new NodePlaces(data.Sites), data, population, settings, budget);
         var world = new World(new WorldSettings { Seed = 3, Threads = 1, PublishSnapshots = false }, new OpenGroundWalkability((_, _) => 300),
-            [population, system]);
+            loading ? [population] : [population, system]);
         return new Setup(world, system, lc, budget, settings);
     }
 
@@ -391,6 +396,106 @@ public sealed class RoadSquadsTests
         Assert.Empty(s.System.Fielded);
         Assert.Null(s.Logistics.PartyList.Single().FieldedBy);
         Assert.Empty(s.Logistics.Raids);
+    }
+
+    /// <summary>
+    /// A loaded caravan squad with its rations on its people: the caravan fielded with the player 3 km off and the world focused on its stand-in.
+    /// </summary>
+    static (Setup Setup, int Platoon) LoadedCaravan(double food = 12)
+    {
+        var s = Start(loading: true);
+        s.Logistics.ItemGoods["ration"] = new ItemGood("food", 1);
+        s.Logistics.CaravanList.Add(Caravan(7) with { Goods = new Dictionary<string, double> { ["food"] = food } });
+        s.World.TellReady(false);
+        s.System.Step(s.World, [Away(30_000)]);
+        int id = s.System.Fielded.Keys.Single();
+        Focus(s, id);
+        s.System.Step(s.World, [Away(30_000)]);
+        return (s, id);
+    }
+
+    /// <summary>
+    /// Focuses the world on a platoon's stand-in until it is loaded.
+    /// </summary>
+    static void Focus(Setup s, int platoon)
+    {
+        var at = s.World.Platoons.Find(platoon)!.Position;
+        s.World.Commands.Enqueue(new FocusCommand(new Vector3(at.X, 0, at.Y)) { Tick = s.World.Tick });
+        for (int i = 0; i < 60 && s.World.Platoons.Find(platoon)?.SquadId is not >= 0; i++) s.World.RunTicks(5);
+        Assert.True(s.World.Platoons.Find(platoon)!.SquadId >= 0, "the caravan's squad never loaded");
+    }
+
+    /// <summary>
+    /// Rations on a squad's living people.
+    /// </summary>
+    static int Rations(World world, int platoon)
+    {
+        var squad = world.Squads.Find(world.Platoons.Find(platoon)!.SquadId)!;
+        return squad.Members
+            .Where(world.Characters.IsAlive)
+            .Select(m => world.Characters.TryResolveNext(m, out int slot) ? world.Characters.Cold(slot)?.Inventory : null)
+            .OfType<Meitou.Simulation.Items.Inventory>()
+            .SelectMany(b => b.All())
+            .Where(i => i.Record == "ration")
+            .Sum(i => i.Quantity);
+    }
+
+    /// <summary>
+    /// Catches a caravan whose goods never reach its people, or whose looted items stay in its ledger (delivered though the player took them).
+    /// </summary>
+    [Fact]
+    public void A_loaded_caravan_carries_its_goods_as_items_and_items_taken_leave_its_ledger()
+    {
+        var (s, id) = LoadedCaravan();
+        using var _ = s;
+        Assert.Equal(12, Rations(s.World, id));
+
+        TakeRation(s.World, id);
+        s.System.Step(s.World, [Away(30_000)]);
+
+        var (trip, guard, goods) = Assert.Single(s.Logistics.CaravanGoods);
+        Assert.Equal((7L, 1.0), (trip, guard));
+        Assert.Equal(11, goods["food"], 6);
+    }
+
+    /// <summary>
+    /// Catches a caravan whose squad comes back from out of the world (or from a save) with its own people, who still carry its goods, and is
+    /// given them again: each return doubled the goods the player could loot, and items taken before no longer left the ledger.
+    /// </summary>
+    [Fact]
+    public void A_caravan_squad_back_with_its_own_people_is_not_given_its_goods_again()
+    {
+        var (s, id) = LoadedCaravan();
+        using var _ = s;
+        var platoon = s.World.Platoons.Find(id)!;
+        int first = platoon.SquadId;
+
+        s.World.Commands.Enqueue(new FocusCommand(new Vector3(Midway.X + 200_000, 0, Midway.Y)) { Tick = s.World.Tick });
+        for (int i = 0; i < 120 && platoon.SquadId >= 0; i++) s.World.RunTicks(5);
+        Assert.True(platoon.SquadId < 0, "the caravan's squad never unloaded");
+        s.System.Step(s.World, [Away(30_000)]);
+        Focus(s, id);
+        Assert.NotEqual(first, platoon.SquadId);
+        s.System.Step(s.World, [Away(30_000)]);
+
+        Assert.Equal(12, Rations(s.World, id));
+        Assert.Empty(s.Logistics.CaravanGoods);
+
+        TakeRation(s.World, id);
+        s.System.Step(s.World, [Away(30_000)]);
+        Assert.Equal(11, Assert.Single(s.Logistics.CaravanGoods).Goods["food"], 6);
+    }
+
+    /// <summary>
+    /// Takes one ration off whichever of a squad's people carries one.
+    /// </summary>
+    static void TakeRation(World world, int platoon)
+    {
+        var squad = world.Squads.Find(world.Platoons.Find(platoon)!.SquadId)!;
+        var bag = squad.Members.Select(m => world.Characters.TryResolveNext(m, out int slot) ? world.Characters.Cold(slot)?.Inventory : null)
+            .OfType<Meitou.Simulation.Items.Inventory>()
+            .First(b => b.All().Any(i => i.Record == "ration"));
+        bag.RemoveOne(bag.All().First(i => i.Record == "ration"));
     }
 
     [Fact]
