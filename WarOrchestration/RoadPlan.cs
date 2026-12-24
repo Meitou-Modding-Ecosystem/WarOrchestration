@@ -25,6 +25,31 @@ public static class RoadPlan
     public const float MaxReach = 70_000;
 
     /// <summary>
+    /// How near a war party's squad comes to the town it marched on to start its raid: 300 m.
+    /// </summary>
+    public const float RaidReach = 3_000;
+
+    /// <summary>
+    /// Looks in a row a raiding party stands without a fight before its raid counts as won.
+    /// </summary>
+    public const int RaidCalmChecks = 2;
+
+    /// <summary>
+    /// How far from a caravan a party that took the field to meet it spawns, at most: 200 m, on its own side.
+    /// </summary>
+    public const float MeetGap = 2_000;
+
+    /// <summary>
+    /// Where a party meeting a caravan at <paramref name="caravan"/> spawns: toward where it is on the road, at most <see cref="MeetGap"/> away.
+    /// </summary>
+    public static Vector2 Beside(Vector2 caravan, Vector2 party)
+    {
+        var way = party - caravan;
+        float length = way.Length();
+        return length < 1 ? caravan + new Vector2(MeetGap, 0) : caravan + way / length * Math.Min(length, MeetGap);
+    }
+
+    /// <summary>
     /// The role a caravan or party fields as (Logistics Core's <c>SquadRole</c>, docs/squad-stock.md "Roles"): a caravan its guarded or weak
     /// caravan, a war band its city raiders, a saboteur or blockader warlords, an assassin the assassination squad, a patrol the edge patrol, any
     /// other bandit raiders.

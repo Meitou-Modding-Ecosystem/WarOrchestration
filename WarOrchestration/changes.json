@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.7.0",
+    "lines": [
+      "A caravan near you carries its goods as real items. What you take from its people leaves Logistics Core's stores.",
+      "A war party that reaches a town near you raids it for real, and how the fight goes is how the raid goes.",
+      "A war party on a caravan's road takes the field beside it and falls on it in front of you."
+    ]
+  },
+  {
     "version": "0.6.0",
     "lines": [
       "Logistics Core's caravans and war parties take the field as real squads between 2.5 and 7 km from your people, at most 4 at once.",

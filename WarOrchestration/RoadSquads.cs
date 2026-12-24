@@ -39,6 +39,31 @@ public sealed class RoadSquads(WarContext war, NodePlaces places, PopulationData
     readonly Dictionary<int, Vector2?> _goals = [];
 
     /// <summary>
+    /// Caravans' goods as items on their people.
+    /// </summary>
+    readonly Cargo _cargo = new(war, data);
+
+    /// <summary>
+    /// What each caravan's squad was given to carry, by platoon id.
+    /// </summary>
+    readonly Dictionary<int, CargoTag> _cargoTags = [];
+
+    /// <summary>
+    /// Looks in a row a raiding party's people have not fought, by platoon id.
+    /// </summary>
+    readonly Dictionary<int, int> _calm = [];
+
+    /// <summary>
+    /// The caravan each party that took the field to meet it goes for, by the party's platoon id.
+    /// </summary>
+    readonly Dictionary<int, long> _quarry = [];
+
+    /// <summary>
+    /// The platoon tag that holds a caravan's <see cref="CargoTag"/>.
+    /// </summary>
+    string CargoKey => war.ModId + ".cargo";
+
+    /// <summary>
     /// Whether the next step first checks Logistics Core's fielded caravans and parties against the platoons found.
     /// </summary>
     bool _reconcile;
@@ -55,6 +80,9 @@ public sealed class RoadSquads(WarContext war, NodePlaces places, PopulationData
     {
         _fielded.Clear();
         _goals.Clear();
+        _cargoTags.Clear();
+        _calm.Clear();
+        _quarry.Clear();
         budget.ReleaseAll(war.ModId + ":");
         foreach (var platoon in world.Platoons.All)
         {
@@ -62,6 +90,7 @@ public sealed class RoadSquads(WarContext war, NodePlaces places, PopulationData
 
             _fielded[platoon.Id] = tag;
             budget.Claim(tag.Key(war.ModId));
+            if (platoon.ModTags.TryGetValue(CargoKey, out string? cargo) && CargoTag.Read(cargo) is { } given) _cargoTags[platoon.Id] = given;
         }
 
         _reconcile = true;
@@ -93,22 +122,56 @@ public sealed class RoadSquads(WarContext war, NodePlaces places, PopulationData
         var parties = war.Api.Parties().ToDictionary(p => p.Id);
         if (_reconcile) Reconcile(caravans, parties);
 
-        foreach (int id in _fielded.Keys.Order().ToList()) Settle(world, id);
-        foreach (int id in _fielded.Keys.Order().ToList()) LeaveIfDone(world, id, caravans, parties, players);
-        if (settings.RoadSquads) Raise(world, Candidates(caravans.Values, parties.Values), players);
-        foreach (int id in _fielded.Keys.Order().ToList()) Steer(world, id, caravans, parties);
+        foreach (int id in Ids()) Settle(world, id, caravans);
+        foreach (int id in Ids()) Raid(world, id, parties);
+        foreach (int id in Ids()) LeaveIfDone(world, id, caravans, parties, players);
+        if (settings.RoadSquads) Raise(world, Candidates(caravans.Values, parties.Values), players, caravans, parties);
+        foreach (int id in Ids()) Ship(world, id, caravans);
+        foreach (int id in Ids()) Steer(world, id, caravans, parties);
     }
+
+    /// <summary>
+    /// The road squads' platoon ids in order, from a copy a step may change the field under, skipping those that left it meanwhile.
+    /// </summary>
+    IEnumerable<int> Ids() => _fielded.Keys.Order().ToList().Where(_fielded.ContainsKey);
 
     /// <summary>
     /// Fields the candidates <see cref="RoadPlan.Pick"/> picks for the free budget.
     /// </summary>
-    void Raise(World world, IReadOnlyList<RoadCandidate> candidates, IReadOnlyList<Vector2> players)
+    void Raise(World world, IReadOnlyList<RoadCandidate> candidates, IReadOnlyList<Vector2> players, Dictionary<long, RoadCaravan> caravans,
+        Dictionary<long, RoadParty> parties)
     {
         foreach (var candidate in RoadPlan.Pick(candidates, players, budget.Free))
         {
-            if (Spawn(world, candidate) is { } tag) war.Log($"Road: a {Describe(candidate)} took the field near you with {tag.People} people.");
+            if (_fielded.Values.Any(t => t.Unit == candidate.Unit && t.Id == candidate.Id)) continue;
+            if (Spawn(world, candidate) is not { } tag) continue;
+
+            war.Log($"Road: a {Describe(candidate)} took the field near you with {tag.People} people.");
+            if (candidate.Unit == RoadUnit.Caravan) Meet(world, candidate, caravans[candidate.Id], candidates, parties);
         }
     }
+
+    /// <summary>
+    /// A fight on the road in front of the player (WarOrchestration #36): every party on the caravan's road today that would attack it
+    /// (<see cref="ILogisticsApi.Attacks"/>) takes the field beside it, while the budget has room, and goes for it.
+    /// </summary>
+    void Meet(World world, RoadCandidate caravan, RoadCaravan road, IReadOnlyList<RoadCandidate> candidates, Dictionary<long, RoadParty> parties)
+    {
+        foreach (var party in candidates.Where(c => c.Unit == RoadUnit.Party && parties.TryGetValue(c.Id, out var p) && SameRoad(p, road)))
+        {
+            if (budget.Free <= 0) return;
+            if (_fielded.Values.Any(t => t.Unit == RoadUnit.Party && t.Id == party.Id) || !war.Api.Attacks(party.Id, caravan.Id)) continue;
+            if (Spawn(world, party with { At = RoadPlan.Beside(caravan.At, party.At) }) is not { } tag) continue;
+
+            _quarry[_fielded.First(f => f.Value == tag).Key] = caravan.Id;
+            war.Log($"Road: a {Describe(party)} took the field to fall on it.");
+        }
+    }
+
+    /// <summary>
+    /// Whether a party walks the caravan's road today.
+    /// </summary>
+    static bool SameRoad(RoadParty party, RoadCaravan caravan) => party.RoadFrom == caravan.RoadFrom && party.RoadTo == caravan.RoadTo;
 
     /// <summary>
     /// Spawns a candidate as a held, tagged platoon on its road and tells Logistics Core; null when the budget, Logistics Core or the game refuses.
@@ -189,25 +252,76 @@ public sealed class RoadSquads(WarContext war, NodePlaces places, PopulationData
     #region Settling
 
     /// <summary>
-    /// Settles a road squad's people lost since the last look with Logistics Core.
+    /// Settles with Logistics Core a road squad's people lost since the last look, and a caravan's items its people no longer carry.
     /// </summary>
-    void Settle(World world, int id)
+    void Settle(World world, int id, Dictionary<long, RoadCaravan> caravans)
     {
-        if (world.Platoons.Find(id) is not { SquadId: >= 0 } platoon || world.Squads.Find(platoon.SquadId) is not { } squad) return;
+        if (Loaded(world, id) is not { } squad) return;
 
         var tag = _fielded[id];
-        int standing = Math.Min(tag.Standing, squad.Members.Count(world.Characters.IsAlive));
-        if (standing >= tag.Standing) return;
-
+        var living = Living(world, squad);
+        int standing = Math.Min(tag.Standing, living.Count);
         if (standing == 0)
         {
             Beaten(world, id, "was wiped out");
             return;
         }
 
-        Report(tag, RoadPlan.Share(tag.Standing, standing));
-        _fielded[id] = tag with { Standing = standing };
-        platoon.ModTags[war.ModId] = _fielded[id].Write();
+        var goods = tag.Unit == RoadUnit.Caravan ? GoodsLeft(world, id, squad.Id, living, caravans) : null;
+        if (standing >= tag.Standing && goods is null) return;
+
+        double share = RoadPlan.Share(tag.Standing, standing);
+        if (tag.Unit == RoadUnit.Party) war.Handle.SettleParty(tag.Id, share);
+        else war.Handle.SettleCaravan(tag.Id, share, goods ?? caravans.GetValueOrDefault(tag.Id)?.Goods ?? new Dictionary<string, double>());
+        if (standing < tag.Standing) Retag(world, id, tag with { Standing = standing });
+    }
+
+    /// <summary>
+    /// A caravan's goods once the items its living people no longer carry are gone (<see cref="CargoPlan.Left"/>); null when none are gone or its
+    /// squad was not given them (a squad made again has none of its old items).
+    /// </summary>
+    Dictionary<string, double>? GoodsLeft(World world, int id, int squad, IReadOnlyList<CharacterId> living, Dictionary<long, RoadCaravan> caravans)
+    {
+        if (!_cargoTags.TryGetValue(id, out var cargo) || cargo.Squad != squad || caravans.GetValueOrDefault(_fielded[id].Id) is not { } road) return null;
+
+        var carried = _cargo.Carried(world, living);
+        if (!CargoPlan.AnyLost(cargo.Given, carried)) return null;
+
+        var left = CargoPlan.Left(road.Goods, cargo.Given, carried, _cargo.Items);
+        var kept = cargo.Given.ToDictionary(g => g.Key, g => Math.Min(g.Value, carried.GetValueOrDefault(g.Key)), StringComparer.Ordinal);
+        SetCargo(world, id, cargo with { Given = kept });
+        return left;
+    }
+
+    /// <summary>
+    /// Gives a loaded caravan squad its goods as items once per squad made (<see cref="CargoPlan.Units"/>).
+    /// </summary>
+    void Ship(World world, int id, Dictionary<long, RoadCaravan> caravans)
+    {
+        var tag = _fielded[id];
+        if (tag.Unit != RoadUnit.Caravan || Loaded(world, id) is not { } squad || caravans.GetValueOrDefault(tag.Id) is not { } road) return;
+        if (_cargoTags.TryGetValue(id, out var cargo) && cargo.Squad == squad.Id) return;
+
+        var given = _cargo.Give(world, Living(world, squad), CargoPlan.Units(road.Goods, _cargo.Items));
+        SetCargo(world, id, new CargoTag(squad.Id, given));
+    }
+
+    /// <summary>
+    /// Keeps a caravan squad's cargo in memory and in its platoon's tag.
+    /// </summary>
+    void SetCargo(World world, int id, CargoTag cargo)
+    {
+        _cargoTags[id] = cargo;
+        if (world.Platoons.Find(id) is { } platoon) platoon.ModTags[CargoKey] = cargo.Write();
+    }
+
+    /// <summary>
+    /// Keeps a road squad's tag in memory and on its platoon.
+    /// </summary>
+    void Retag(World world, int id, RoadTag tag)
+    {
+        _fielded[id] = tag;
+        if (world.Platoons.Find(id) is { } platoon) platoon.ModTags[war.ModId] = tag.Write();
     }
 
     /// <summary>
@@ -216,7 +330,8 @@ public sealed class RoadSquads(WarContext war, NodePlaces places, PopulationData
     void Beaten(World world, int id, string how)
     {
         var tag = _fielded[id];
-        Report(tag, 0);
+        if (tag.Raiding) war.Handle.SettleRaid(tag.Id, false);
+        else Report(tag, 0);
         Forget(id);
         war.Log($"Road: a fielded {tag.Unit.ToString().ToLowerInvariant()} {how}.");
     }
@@ -246,7 +361,7 @@ public sealed class RoadSquads(WarContext war, NodePlaces places, PopulationData
         var tag = _fielded[id];
         bool onRoad = tag.Unit == RoadUnit.Caravan ? caravans.ContainsKey(tag.Id) : parties.ContainsKey(tag.Id);
         var platoon = world.Platoons.Find(id);
-        if (onRoad && platoon is not null && !RoadPlan.TooFar(platoon.Position, players)) return;
+        if (onRoad && platoon is not null && !RoadPlan.TooFar(Where(world, platoon), players)) return;
         if (platoon is not null && !population!.DespawnPlatoon(world, id)) return;
 
         if (onRoad) war.Handle.Field(tag.Unit, tag.Id, fielded: false);
@@ -290,6 +405,65 @@ public sealed class RoadSquads(WarContext war, NodePlaces places, PopulationData
     {
         if (_fielded.Remove(id, out var tag)) budget.Release(tag.Key(war.ModId));
         _goals.Remove(id);
+        _cargoTags.Remove(id);
+        _calm.Remove(id);
+        _quarry.Remove(id);
+    }
+
+    #endregion
+
+    #region Raids
+
+    /// <summary>
+    /// A war party that marched on a town raids it in the world: once its loaded squad is within <see cref="RoadPlan.RaidReach"/> of the town it
+    /// fights there, and the raid is won when it has stood <see cref="RoadPlan.RaidCalmChecks"/> looks without a fight (lost when it is beaten:
+    /// <see cref="Beaten"/>); Logistics Core judges it with that outcome (<see cref="ILogisticsMod.SettleRaid"/>). A squad that reaches the town
+    /// off screen goes back to the simulation, which judges the raid.
+    /// </summary>
+    void Raid(World world, int id, Dictionary<long, RoadParty> parties)
+    {
+        var tag = _fielded[id];
+        if (tag.Unit != RoadUnit.Party || parties.GetValueOrDefault(tag.Id) is not { Target: { } target }) return;
+        if (places.Find(target) is not { } town || world.Platoons.Find(id) is not { } platoon) return;
+
+        var squad = Loaded(world, id);
+        if (!tag.Raiding)
+        {
+            if (Vector2.Distance(Where(world, platoon), NodePlaces.Flat(town.Position)) > RoadPlan.RaidReach) return;
+
+            StartRaid(world, id, tag, squad, target);
+            return;
+        }
+
+        if (squad is null) return;
+
+        _calm[id] = Fighting(world, Living(world, squad)) ? 0 : _calm.GetValueOrDefault(id) + 1;
+        if (_calm[id] < RoadPlan.RaidCalmChecks) return;
+
+        war.Handle.SettleRaid(tag.Id, true);
+        Retag(world, id, tag with { Raiding = false });
+        war.Log($"Road: a war party won its raid on {war.Api.Node(target)?.Name ?? target}.");
+    }
+
+    /// <summary>
+    /// A party reaches the town it marched on: it raids it when loaded, else goes back to the simulation.
+    /// </summary>
+    void StartRaid(World world, int id, RoadTag tag, Squad? squad, string target)
+    {
+        string name = war.Api.Node(target)?.Name ?? target;
+        if (squad is null)
+        {
+            if (!population!.DespawnPlatoon(world, id)) return;
+
+            war.Handle.Field(RoadUnit.Party, tag.Id, fielded: false);
+            Forget(id);
+            war.Log($"Road: a war party reached {name} off screen; the simulation judges its raid.");
+            return;
+        }
+
+        Retag(world, id, tag with { Raiding = true });
+        _calm[id] = 0;
+        war.Log($"Road: a war party is raiding {name}.");
     }
 
     #endregion
@@ -298,7 +472,7 @@ public sealed class RoadSquads(WarContext war, NodePlaces places, PopulationData
 
     /// <summary>
     /// Sends a road squad toward the town its caravan or party faces: its stand-in off screen, and its people with a move order once it is loaded
-    /// (none while one of them fights). A party holding its road stays.
+    /// (none while one of them fights). A party that took the field to meet a caravan falls on its people instead; a party holding its road stays.
     /// </summary>
     void Steer(World world, int id, Dictionary<long, RoadCaravan> caravans, Dictionary<long, RoadParty> parties)
     {
@@ -311,12 +485,92 @@ public sealed class RoadSquads(WarContext war, NodePlaces places, PopulationData
             _goals[id] = goal;
         }
 
-        if (goal is not { } to || world.Platoons.Find(id) is not { SquadId: >= 0 } platoon || world.Squads.Find(platoon.SquadId) is not { } squad) return;
+        if (Loaded(world, id) is not { } squad) return;
 
-        var members = squad.Members.Where(world.Characters.IsAlive).ToList();
-        if (members.Any(m => world.Characters.TryResolveNext(m, out int slot) && world.Characters.Cold(slot) is { InCombat: true })) return;
+        var members = Living(world, squad);
+        if (Fighting(world, members)) return;
+        if (FallOn(world, id, members)) return;
+        if (goal is not { } to) return;
 
         foreach (var member in members) world.GiveOrder(member, TaskType.MoveCusOrdered, point: new Vector3(to.X, 0, to.Y));
+    }
+
+    /// <summary>
+    /// Orders a meeting party's people to attack the nearest of its caravan's living people, once both are loaded; false when it has no caravan
+    /// still in the field.
+    /// </summary>
+    bool FallOn(World world, int id, IReadOnlyList<CharacterId> members)
+    {
+        if (!_quarry.TryGetValue(id, out long trip)) return false;
+
+        int caravan = _fielded.FirstOrDefault(f => f.Value.Unit == RoadUnit.Caravan && f.Value.Id == trip).Key;
+        if (!_fielded.ContainsKey(caravan) || caravan == id)
+        {
+            _quarry.Remove(id);
+            return false;
+        }
+
+        if (Loaded(world, caravan) is not { } victims || Living(world, victims) is not { Count: > 0 } targets) return true;
+
+        foreach (var member in members)
+        {
+            if (Nearest(world, member, targets) is { } victim) world.GiveOrder(member, TaskType.MeleeAttack, target: victim);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// The one of <paramref name="targets"/> nearest <paramref name="from"/>.
+    /// </summary>
+    static CharacterId? Nearest(World world, CharacterId from, IReadOnlyList<CharacterId> targets)
+    {
+        if (!world.Characters.TryResolveNext(from, out int at)) return null;
+
+        var here = world.Characters.Next[at].Position;
+        return targets
+            .Where(t => world.Characters.TryResolveNext(t, out _))
+            .OrderBy(t => world.Characters.TryResolveNext(t, out int slot) ? Vector3.DistanceSquared(here, world.Characters.Next[slot].Position) : float.MaxValue)
+            .Select(t => (CharacterId?)t)
+            .FirstOrDefault();
+    }
+
+    #endregion
+
+    #region World
+
+    /// <summary>
+    /// A road squad's squad once loaded; null while it is a stand-in.
+    /// </summary>
+    static Squad? Loaded(World world, int id) =>
+        world.Platoons.Find(id) is { SquadId: >= 0 } platoon ? world.Squads.Find(platoon.SquadId) : null;
+
+    /// <summary>
+    /// A squad's living people.
+    /// </summary>
+    static List<CharacterId> Living(World world, Squad squad) => [.. squad.Members.Where(world.Characters.IsAlive)];
+
+    /// <summary>
+    /// Whether any of <paramref name="members"/> fights now.
+    /// </summary>
+    static bool Fighting(World world, IReadOnlyList<CharacterId> members) =>
+        members.Any(m => world.Characters.TryResolveNext(m, out int slot) && world.Characters.Cold(slot) is { InCombat: true });
+
+    /// <summary>
+    /// Where a road squad is on the ground plane: its first living person once loaded, else its stand-in.
+    /// </summary>
+    static Vector2 Where(World world, Platoon platoon)
+    {
+        if (platoon.SquadId >= 0 && world.Squads.Find(platoon.SquadId) is { } squad)
+        {
+            foreach (var member in squad.Members)
+            {
+                if (world.Characters.IsAlive(member) && world.Characters.TryResolveNext(member, out int slot))
+                    return NodePlaces.Flat(world.Characters.Next[slot].Position);
+            }
+        }
+
+        return platoon.Position;
     }
 
     /// <summary>

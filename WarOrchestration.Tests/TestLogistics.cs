@@ -118,6 +118,18 @@ sealed class TestLogistics
         return RoadResult.Done;
     }
 
+    public readonly HashSet<(long Party, long Trip)> Hostile = [];
+    public readonly List<(long Party, bool Won)> Raids = [];
+
+    public bool Attacks(long partyId, long trip) => Hostile.Contains((partyId, trip));
+
+    public RoadResult SettleRaid(long partyId, bool won)
+    {
+        Raids.Add((partyId, won));
+        PartyList.RemoveAll(p => p.Id == partyId);
+        return RoadResult.Done;
+    }
+
     public RoadResult SettleParty(long id, double share)
     {
         Settled.Add((RoadUnit.Party, id, share));
