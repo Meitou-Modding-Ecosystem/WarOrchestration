@@ -2,11 +2,11 @@
   "id": "war.orchestration",
   "version": "0.7.4",
   "apiVersion": 4,
-  "gameVersion": ">=0.25.0",
+  "gameVersion": ">=0.28.0",
   "dependencies": [
     {
       "id": "logistics.core",
-      "version": ">=0.6.0 <0.7.0"
+      "version": ">=0.6.0 <0.8.0"
     }
   ],
   "assemblies": [
