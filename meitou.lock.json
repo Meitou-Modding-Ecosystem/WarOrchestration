@@ -4,11 +4,11 @@
     {
       "id": "logistics.core",
       "repo": "Meitou-Modding-Ecosystem/LogisticsCore",
-      "tag": "logistics-core-0.7.4-beta.dbd3bf8",
-      "asset": "LogisticsCore-0.7.4-beta.dbd3bf8.zip",
-      "sha256": "4653ec2aa793f09ff72a48c84c42a370903e5a9ae9ae7f407f5608bf9454ad93",
+      "tag": "logistics-core-0.7.4-beta.e95bb18",
+      "asset": "LogisticsCore-0.7.4-beta.e95bb18.zip",
+      "sha256": "d5b746a499b82e7caa81adf5962115dae96acb292528fd4841c3787786fd949c",
       "folder": "LogisticsCore",
-      "engine": "e38ef656bcec3a65e65fddaf186b7378a8664484"
+      "engine": "a990d3bd9aeaec39fd1fca4ca5b16c735dca0564"
     }
   ]
 }
