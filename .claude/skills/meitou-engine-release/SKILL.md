@@ -58,7 +58,7 @@ framework-update PR and fix the red ones there.
 
 1. In a PR into `beta`: bump `version` in each changed mod's `meitou.json`, and check `gameVersion` and `apiVersion` (`CLAUDE.md`,
    Versioning).
-2. Only when the owner asks: open the promotion PRs `beta` -> `main` -> `release` (each needs a super-maintainer's approval).
+2. Only when the owner asks: open the promotion PRs `beta` -> `main` -> `release` (no approval needed, or one from another writer where the repo has a CODEOWNERS file on `release`).
 3. The merge into `release` releases by itself: `release.yml` reads `meitou.json`, creates the tag `<slug>-v<version>` on the `release`
    head and publishes `<Mod>-<version>.zip` in the same run. If that tag already exists (no version bump) it publishes nothing. Check
    that the `Release` run on `release` (Actions, `release.yml`) succeeded and the release lists the zip.
