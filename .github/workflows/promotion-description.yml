@@ -15,6 +15,6 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: TheIvoryDisaster/GutenStructure/.github/workflows/promotion-description.yml@d1635de313d3842e8152653e7979c865c57b2409
+    uses: TheIvoryDisaster/GutenStructure/.github/workflows/promotion-description.yml@0c8228ae3e05a7b43d3564b7effa98f408787c46
     with:
-      tools-ref: d1635de313d3842e8152653e7979c865c57b2409
+      tools-ref: 0c8228ae3e05a7b43d3564b7effa98f408787c46
