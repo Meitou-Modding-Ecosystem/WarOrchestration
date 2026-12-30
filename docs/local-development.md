@@ -146,6 +146,9 @@ Then close Visual Studio and every terminal, reopen them, and build Play in each
 - It updates `$Engine` (cloned when missing) to the fork's head, fast-forward only, and sets the user environment variable
   `MeitouEngineDir` to it. Every mod repo's build, Play and Visual Studio then use that engine instead of the repo's `engine` submodule.
   The solution still lists the submodule's projects; the mods and Play don't use them.
+- The first build after `$Engine`'s head moves builds it, in Release only; every other build, in any repo and several at once, only
+  reads it, so nothing in it is locked or rebuilt (GutenStructure `docs/shared-engine.md`). `-p:MeitouBuildSharedEngine=true` builds it
+  every time.
 - Run it again to take the newest fork. `-Status` says which engine builds use. `-Off` removes the variable: each repo builds its own
   `engine` submodule again (restart Visual Studio and rebuild).
 - It stops without changing anything when `$Engine` has uncommitted changes. `-Path <folder>` uses another clone.
