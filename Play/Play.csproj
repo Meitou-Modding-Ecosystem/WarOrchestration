@@ -148,6 +148,8 @@
     <ItemGroup>
       <_PlayAssetRoot Include="@(PlayMod->'%(RootDir)%(Directory)items')" />
       <_PlayAssetRoot Remove="@(_PlayAssetRoot)" Condition="!Exists('%(Identity)')" />
+    </ItemGroup>
+    <ItemGroup Condition="'@(_PlayAssetRoot)' != ''">
       <_PlayAsset Include="%(_PlayAssetRoot.Identity)/**/*" ModName="%(_PlayAssetRoot.ModName)" />
     </ItemGroup>
     <Copy SourceFiles="@(_PlayAsset)" DestinationFiles="@(_PlayAsset->'$(KenshiModsDir)%(ModName)/items/%(RecursiveDir)%(Filename)%(Extension)')"
@@ -163,6 +165,8 @@
     <ItemGroup>
       <_PlayDeployedRoot Include="@(PlayMod->'$(KenshiModsDir)%(ModName)/items')" Source="%(RootDir)%(Directory)items/" />
       <_PlayDeployedRoot Remove="@(_PlayDeployedRoot)" Condition="!Exists('%(Identity)')" />
+    </ItemGroup>
+    <ItemGroup Condition="'@(_PlayDeployedRoot)' != ''">
       <_PlayDeployed Include="%(_PlayDeployedRoot.Identity)/**/*" ModName="%(_PlayDeployedRoot.ModName)" Source="%(_PlayDeployedRoot.Source)" />
       <_PlayStaleAsset Include="@(_PlayDeployed)" Condition="!Exists('%(Source)%(RecursiveDir)%(Filename)%(Extension)')" />
     </ItemGroup>

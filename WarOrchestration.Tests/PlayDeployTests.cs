@@ -10,6 +10,26 @@ namespace War.Orchestration.Tests;
 public sealed class PlayDeployTests
 {
     [Fact]
+    public void A_build_with_nothing_deployed_yet_succeeds()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "PlayDeployTests-" + Guid.NewGuid().ToString("N"));
+        string mods = Path.Combine(root, "mods");
+        Directory.CreateDirectory(mods);
+
+        try
+        {
+            var (code, output) = MoveStaleAssets(mods);
+
+            Assert.True(code == 0, output);
+            Assert.False(Directory.Exists(Path.Combine(root, "stale-backup")), output);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public void A_leftover_item_moves_to_the_backup_and_a_current_one_stays()
     {
         string root = Path.Combine(Path.GetTempPath(), "PlayDeployTests-" + Guid.NewGuid().ToString("N"));
@@ -62,7 +82,7 @@ public sealed class PlayDeployTests
     }
 
     /// <summary>
-    /// Runs the Play project's <c>PlayMoveStaleAssets</c> target against <paramref name="mods"/>; the exit code and the build's output.
+    /// Runs the Play project's <c>PlayDeployAssets</c> and <c>PlayMoveStaleAssets</c> targets against <paramref name="mods"/>; the exit code and the build's output.
     /// </summary>
     static (int Code, string Output) MoveStaleAssets(string mods)
     {
@@ -73,7 +93,7 @@ public sealed class PlayDeployTests
             RedirectStandardError = true,
             WorkingDirectory = RepoRoot(),
         };
-        foreach (string arg in new[] { "msbuild", Path.Combine("Play", "Play.csproj"), "-t:PlayMoveStaleAssets", "-nologo", "-p:PlayDeploy=true",
+        foreach (string arg in new[] { "msbuild", Path.Combine("Play", "Play.csproj"), "-t:PlayDeployAssets;PlayMoveStaleAssets", "-nologo", "-p:PlayDeploy=true",
                      $"-p:KenshiModsDir={mods}{Path.DirectorySeparatorChar}" })
             start.ArgumentList.Add(arg);
 
