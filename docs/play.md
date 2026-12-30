@@ -3,6 +3,9 @@
 Building `Play` builds the engine and every mod in this repo, copies the mods and the frameworks `meitou.lock.json` names into the game's mods
 folder, and then starts the game. Use whichever tool you like: Visual Studio, VS Code or a terminal all run the same build.
 
+Each build also copies a mod's `items/` folder, and moves any file in the deployed `items/` that the repo no longer has to `stale-backup\<Mod>`
+beside the game's mods folder (the game finds art by file name across every mod, so a leftover can replace the current file).
+
 All three need the .NET 11 SDK and a clone with its submodules (`git clone --recurse-submodules <repo URL>`, or
 `git submodule update --init --recursive` in an existing clone). Without them the build stops with `MEITOU001`, naming that command.
 
